@@ -1,0 +1,17 @@
+# Allow only reviewed source paths. Never commit case data or trained weights.
+*
+!/.gitignore
+!/README.md
+!/SKILL.md
+!/requirements.txt
+!/agents/
+!/agents/openai.yaml
+!/references/
+!/references/organ-review.md
+!/references/health-timeline.md
+!/scripts/
+!/scripts/anatomy.py
+!/scripts/dicom_input.py
+!/scripts/segment_local.py
+!/scripts/selftest.py
+!/scripts/viewer.html
