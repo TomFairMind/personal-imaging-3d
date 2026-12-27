@@ -15,6 +15,7 @@
 !/scripts/dicom_input.py
 !/scripts/segment_local.py
 !/scripts/selftest.py
+!/scripts/holdout.py
 !/scripts/viewer.html
 !/scripts/slices.html
 !/scripts/knee_ratio.py
@@ -27,3 +28,4 @@
 !/examples/
 !/examples/knee.html
 !/examples/teeth.html
+!/examples/holdout.html

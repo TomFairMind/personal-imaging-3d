@@ -1,8 +1,8 @@
 # Local CT & X-ray 3D Viewer · 本地 CT 三维重建与 X 光投影对照
 
-**[Agent Skill](SKILL.md) · [Knee demo](examples/knee.html) · [Dental demo](examples/teeth.html) · [MIT](LICENSE)**
+**[Agent Skill](SKILL.md) · [Held-out view demo](examples/holdout.html) · [Knee demo](examples/knee.html) · [Dental demo](examples/teeth.html) · [MIT](LICENSE)**
 
-Explore DICOM or NIfTI CT volumes, segmentation masks and corresponding slices locally. Compare knee and dental X-ray projections using synthetic examples. The two HTML demos run offline after download in a WebGL 2 browser. They illustrate how different 3D shapes can produce similar projections. For visualization and record keeping only. No diagnosis or surgical measurements.
+Explore DICOM or NIfTI CT volumes, segmentation masks and corresponding slices locally. Compare knee and dental X-ray projections using synthetic examples. All three demos run offline after download. In the held-out view demo, rotate two voxel models together or switch between front, side and top. Only front and side determine the reconstruction. The independent top view reveals a missing corner. For visualization and record keeping only. No diagnosis or surgical measurements.
 
 To install, copy the complete `personal-imaging-3d` folder (rename it from `personal-imaging-3d-main` if you downloaded the ZIP) into your agent's skills directory. For feedback, [open an issue using only the synthetic examples](https://github.com/TomFairMind/personal-imaging-3d/issues/new). Never attach personal images, reports, identifiers or private logs.
 
@@ -12,16 +12,17 @@ To install, copy the complete `personal-imaging-3d` folder (rename it from `pers
 
 [使用说明](SKILL.md) · [逐器官复核](references/organ-review.md) · [个人健康时间线](references/health-timeline.md) · [合成测试代码](scripts/selftest.py)
 
-## 直接打开两套三维演示
+## 离线体验三套演示
 
-下载仓库 ZIP 并解压，在支持 WebGL 2 的浏览器中直接打开下面的 HTML 文件。无需安装 Python 或连接服务器。两个演示都使用虚构数据。
+[下载仓库 ZIP](https://github.com/TomFairMind/personal-imaging-3d/archive/refs/heads/main.zip) 并解压，在浏览器中打开下列 HTML 文件。演示均使用虚构数据，无需安装 Python 或启动服务器。膝部和牙片演示需要 WebGL 2。
 
 | 演示文件 | 可以试什么 |
 |---|---|
+| [examples/holdout.html](examples/holdout.html) | 在正面、侧面、俯视和自由旋转间切换。看橙色 6 格如何暴露重建多出的角，再选完整方块作对照 |
 | [examples/knee.html](examples/knee.html) | 拖动「参考 → 拟合」，切换四种投影，比较八组同片比例与拟合前后的轮廓 |
 | [examples/teeth.html](examples/teeth.html) | 切到侧面调节假设厚度，再回原片方向，观察同一轮廓怎样对应不同的三维形状 |
 
-[投影拟合方法、手工取点和输入格式](references/projection-fit.md)。两套方法都不能从普通 X 光恢复唯一的真实三维解剖。
+详见[投影拟合、留出验证和输入格式](references/projection-fit.md)。单凭普通 X 光的投影吻合，无法确定唯一的三维形状。
 
 ## 选择输入和方法
 
@@ -32,7 +33,7 @@ To install, copy the complete `personal-imaging-3d` folder (rename it from `pers
 | DX / CR 原片 | 在同一网页独立查看二维投影，不自动对准 CT |
 | 膝部多体位片上的人工跨度 | 按同片比例调整参考骨形，列出未吻合的比例 |
 | 牙片与手描可见边界 | 回投轮廓，用滑杆比较不同厚度假设，按片分别显示 |
-| 经过几何校正的正交二值轮廓 | 独立的模拟外包络，无物理尺度，不恢复内部结构 |
+| 经过几何校正的正交二值轮廓 | 正面和侧面确定体素外包络。可留出俯视剪影，单独统计重建多出和缺少的像素 |
 | 正式影像报告 | 对照检查范围、原文、已看的切面、局限与待核实问题 |
 
 ## 运行合成演示
@@ -47,6 +48,7 @@ DEMO="$(mktemp -d)"
 python -B scripts/selftest.py --out "$DEMO/example"
 python -B scripts/projection_fit.py demo --out "$DEMO/fit"
 python -B scripts/test_projection_fit.py
+python -B scripts/holdout.py
 echo "$DEMO/example/view.html"
 ```
 

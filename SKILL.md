@@ -1,9 +1,11 @@
 ---
 name: personal-imaging-3d
-description: Visualize local CT scans and segmentation masks in 3D from DICOM or NIfTI. Compare slices and X-ray projections for the knee or teeth. Also supports organizing a local health timeline. 适用于本机 CT 分层重建、逐器官对照、膝部和牙片投影拟合、历次复查及就诊、处方、化验和测量时间线整理。仅限资料整理与可视化，不用于诊断。
+description: Visualize local CT scans and segmentation masks in 3D from DICOM or NIfTI. Compare slices and X-ray projections for the knee or teeth. Test a two-view visual hull against a held-out top silhouette. Also supports organizing a local health timeline. 适用于本机 CT 分层重建、逐器官对照、膝部和牙片投影拟合、留出视角验证、历次复查及就诊、处方、化验和测量时间线整理。仅限资料整理与可视化，不用于诊断。
 ---
 
 # Local CT & X-ray 3D Viewer · 本地影像三维可视化
+
+要检验「两个方向重合，第三个方向会怎样」，直接打开[合成方块对照](examples/holdout.html)，或用 `python -B scripts/holdout.py` 复算。此模式不需要个人资料。
 
 只做膝片或牙片建模时直接进入[投影拟合方法](references/projection-fit.md)，跳过 CT 和分割步骤。离线演示见 [膝部](examples/knee.html) 与 [牙片](examples/teeth.html)。严格区分 CT 分割、投影约束和纯假设。个体输入及衍生结果只保存在授权的本机私有目录。
 
@@ -67,6 +69,7 @@ python -B scripts/anatomy.py build --ct "$CASE/volume/ct.nii.gz" --masks "$CASE/
 
 - 如需把投影放在同一网页，逐张确认归属和烧录文字风险后给 `build` 加 `--xray "$CASE/front.dcm"`，最多重复 8 次。仅支持单帧 DX/CR 的简化灰度预览。按存储方向显示，未应用完整显示协议，未做配准，核对侧标和投照方向必须回原件。单幅投影缺少深度。只有 PNG、普通正侧位片或未知几何时保留二维参考，不能还原内部结构。
 - 仅当已独立校正为同姿势、等距正交投影、同一尺度、同一行对应同一高度的白色实心二值剪影时，才可用 `hull` 单独模拟外包络。两图顶部均为头侧，从屏幕左至右正面为本人右至左，侧面为后至前。`--rectified` 仅表示操作者已核实，脚本不做校正。输出无物理尺度，不能测量或混入真实 CT。投影中重叠、遮挡或内部空洞不能靠轮廓恢复。
+- 如有独立校正的俯视剪影，先留出，按[三视图方向及评分说明](references/projection-fit.md)给 `hull` 加 `--holdout-top`。从 `holdout.json` 分列参与拟合与独立核对的像素差异。若已用第三张图选形、调参、配准到重建结果，或只有模型自身的回投，不能声称做过独立验证。没有合格第三视角就注明未验证。
 - `slices` 用于逐批查看相邻原网格层，每批最多 100 张，范围两端都包含。可选 `soft`、`lung` 或 `bone`。需要轮廓时可加 `--mask "$CASE/masks/liver.nii.gz"` 指定已核对来源的同网格掩膜。打开该批的 `review.html`，用方向键或滑条逐层核对。不要移走旁边的 PNG。斜切面不猜方位，回原始 DICOM 核对。在合格阅片软件核实细节，网页仅做预览。三维页的示例层取掩膜面积最大处，可能完全错过关注位置。
 
 ```sh

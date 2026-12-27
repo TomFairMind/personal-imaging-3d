@@ -15,6 +15,7 @@ from scipy import ndimage as ndi
 from skimage.measure import marching_cubes
 
 from dicom_input import convert_ct, xray_preview
+from holdout import compare, fit_hull, project
 
 ROOT = Path(__file__).resolve().parents[1]
 COLORS = {"骨骼":"#eadbbe", "内脏":"#cd8279", "肌肉":"#b54e4e", "血管":"#ed595a", "其他":"#96b8d6"}
@@ -263,30 +264,35 @@ def build(args):
     emit(out,parts,projection(args.xray),sheets,rows)
 
 
+def binary_mask(path):
+    with Image.open(path) as im:
+        if im.mode not in ("1","L") or getattr(im, "n_frames", 1) != 1 or im.getexif().get(274,1) != 1:
+            raise ValueError("Expected one single-channel silhouette without EXIF rotation.")
+        m=np.asarray(im.convert("L"))
+    if set(np.unique(m))!={0,255}:
+        raise ValueError("Supply binary outlines, never raw radiographs.")
+    return m==255
+
+
 def hull(args):
-    # Binary masks only. Both projections must already be rectified to the same pitch.
-    masks=[]
-    for p in (args.front,args.side):
-        with Image.open(p) as im:
-            if im.mode not in ("1","L"):
-                raise ValueError("Expected single-channel silhouettes.")
-            m=np.asarray(im.convert("L"))
-        if set(np.unique(m))!={0,255}:
-            raise ValueError("Supply binary outlines, never raw radiographs.")
-        masks.append(m==255)
-    front,side=masks
-    if front.shape[0]!=side.shape[0] or front.size*side.shape[1]>64_000_000:
-        raise ValueError("Require matched row grids and <=64M voxels.")
-    if not np.array_equal(front.any(1),side.any(1)):
-        raise ValueError("Silhouettes disagree on occupied rows.")
     if not args.rectified:
         raise ValueError("Requires --rectified after checking view axes, pitch and alignment.")
-    vol=front[::-1,::-1].T[:,None,:] & side[::-1,:].T[None,:,:]
+    front,side=binary_mask(args.front),binary_mask(args.side)
+    masks=(front,side)
+    vol=fit_hull(front,side)
+    check=None
+    if getattr(args,"holdout_top",None) is not None:
+        # Load only after fitting. Score the voxel envelope, before mesh simplification.
+        top=binary_mask(args.holdout_top)
+        check={v:compare(project(vol,v),m) for v,m in zip(("front","side","top"),(*masks,top))}
     part,_=mesh(vol,np.eye(4),"visual_hull","模拟 · 双投影外包络 · 无物理尺度",args.faces)
     part.update(slice=None, edge=False)
     out=folder(args.out)
     sheet_list=[dict(label=t,src=png(Image.fromarray(m))) for t,m in zip(("正面轮廓","侧面轮廓"),masks)]
     emit(out,[part],projection(args.xray),sheet_list,[dict(name="visual_hull",units="arbitrary",simulated=True)])
+    if check is not None:
+        report=dict(fitted_views=["front","side"],held_out="top",geometry="voxel_hull",scores=check)
+        (out/"holdout.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf8")
 
 
 def slices(args):
@@ -332,6 +338,7 @@ def cli():
             q.add_argument("--front",required=True,type=Path)
             q.add_argument("--side",required=True,type=Path)
             q.add_argument("--rectified",action="store_true")
+            q.add_argument("--holdout-top",type=Path,help="Check a separate aligned top mask after fitting")
         if name=="slices":
             q.add_argument("--mask",type=Path,help="Optional matching binary structure mask")
             q.add_argument("--window",choices=WINDOWS,required=True)

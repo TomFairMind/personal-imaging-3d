@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>留出视角验证 · 双投影重建</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1019;--card:#111c29;--line:#263749;--text:#edf4ff;--dim:#a6b9cb;--mint:#7aebd2;--amber:#ffba70}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(70% 60% at 45% -20%,#143348,transparent),var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+main{width:min(1080px,94%);margin:0 auto;padding:24px 0}
+button,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--mint)}
+button{border:1px solid var(--line);background:#101b28;border-radius:12px;padding:9px 16px;line-height:1.5;transition:border-color .16s,background .16s}
+button:hover{border-color:#688298}
+button:focus-visible,canvas:focus-visible,input:focus-visible{outline:3px solid #79d6ff;outline-offset:3px}
+button[aria-pressed=true]{color:var(--mint);border-color:#42877d;background:#13302f}
+.row,.brand,.choices,header,article section,label{display:flex;align-items:center;gap:10px}
+.row,header,article section{justify-content:space-between}
+.brand{font-weight:600;letter-spacing:.06em;font-size:14px}
+.brand svg{width:26px;color:var(--mint)}
+small,p,footer{color:var(--dim)}
+small,footer{font-size:13px}
+header{margin:22px 0 20px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3vw,33px);letter-spacing:.01em;margin-bottom:3px;line-height:1.4}
+.choices{padding:4px;gap:3px;background:#0b131e;border:1px solid var(--line);border-radius:14px}
+.choices button{border-radius:10px;background:transparent;border-color:transparent;padding:7px 14px;font-size:14px}
+.choices button[aria-pressed=true]{background:#26384b;color:white}
+.choices button:hover{border-color:#55758f}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+nav button{display:flex;align-items:center;gap:12px;text-align:left;font-size:16px}
+nav button svg{width:32px;flex:none}
+nav button span{display:flex;flex:1;flex-wrap:wrap;align-items:baseline;gap:3px 10px;justify-content:space-between}
+nav small{font-variant-numeric:tabular-nums}
+nav #top[aria-pressed=true]{color:var(--amber);background:#36291f;border-color:#a77544}
+nav small.diff,.orange{color:var(--amber)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{min-width:0;border:1px solid var(--line);border-radius:17px;background:radial-gradient(ellipse at 50% 60%,#1b3145,transparent 72%),var(--card);overflow:hidden}
+article section{padding:15px 19px 0}
+h2{font-size:17px;font-weight:600}
+h2 i{font:13px ui-monospace,monospace;color:var(--mint);margin-right:10px}
+article+article i{color:#99caff}
+canvas{display:block;touch-action:none;cursor:grab;width:100%;height:clamp(245px,38vh,400px);outline-offset:-4px!important}
+canvas:active{cursor:grabbing}
+.tools{flex-wrap:wrap;font-size:13px;color:var(--dim);margin:12px 0 18px}
+.tools button{border:0;background:none;color:#a6defc;padding:4px}
+label{gap:6px;color:var(--text)}
+input{width:16px;height:16px}
+#result{padding:16px 20px;border-radius:15px;background:#101d2a;border:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;align-items:center;gap:20px}
+#metric{border-right:1px solid #304153;padding-right:20px;display:flex;align-items:baseline;gap:7px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#count{font-size:36px;font-weight:600;line-height:1.2;color:var(--mint)}
+#count.changed{color:var(--amber)}
+#detail{font-size:14px;margin-top:3px}
+footer{margin:16px 0;display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between}
+#error{color:var(--amber)}
+@media(max-width:870px){nav button span{flex-direction:column}nav button{padding:9px;gap:8px}header{margin:14px 0}canvas{height:clamp(220px,37vw,330px)}}
+@media(max-width:640px){
+ main{padding:13px 0}body{font-size:14px}header{gap:12px}header p{font-size:13px}.choices{width:100%}.choices button{flex:1;padding:6px 3px}
+ .pair,nav{gap:6px}nav button{padding:8px 0;font-size:14px;justify-content:center}nav button span{align-items:center}nav button svg{display:none}nav small{font-size:11px}
+ article section{align-items:flex-start;gap:2px;padding:11px 0 0 10px;flex-direction:column}h2{font-size:14px}h2 i{font-size:11px;margin-right:5px}
+ canvas{height:46vw}small,.tools,footer{font-size:12px}.tools{gap:6px;margin:7px 0 12px}.tools p{width:100%}
+ #result{display:block;padding:12px 14px}#metric{border:0;padding:0;margin-bottom:6px}#count{font-size:28px}#detail{font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><div class="brand"><svg viewBox="0 0 30 32" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M15 2 28 9v14l-13 7L2 23V9Z M2 9l13 7 13-7M15 16v14M2 16l13 7 13-7"/></svg>投影实验室</div><small>全合成数据　·　离线演示</small></div>
+<header>
+<div><h1>留出一个角度，检验重建结果</h1><p>只用正面和侧面重建。固定模型后，再从上方看。</p></div>
+<div class="choices" role="group" aria-label="选择模拟原物">
+<button id="cut" aria-pressed="true">切角方块</button><button id="box" aria-pressed="false">完整方块</button>
+</div>
+</header>
+<nav aria-label="切换观察角度">
+<button id="front" aria-pressed="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 9 11 3h17v19l-7 6H4ZM21 9l7-6"/><path d="M4 9h17v19H4Z" fill="currentColor" fill-opacity=".35"/></svg><span>正面<small></small></span></button>
+<button id="side" aria-pressed="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 9 11 3h17v19l-7 6H4ZM4 9h17v19"/><path d="M21 9l7-6v19l-7 6Z" fill="currentColor" fill-opacity=".45"/></svg><span>侧面<small></small></span></button>
+<button id="top" aria-pressed="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 9 11 3h17v19l-7 6H4ZM21 9v19"/><path d="M4 9l7-6h17l-7 6Z" fill="currentColor" fill-opacity=".4"/></svg><span>俯视<small></small></span></button>
+<button id="orbit" aria-pressed="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M16 2 27 8v13l-11 6-11-6V8ZM5 8l11 6 11-6M16 14v13M3 23q12 11 26 0m-6 0h6v5"/></svg><span>自由旋转<small>3D 对照</small></span></button>
+</nav>
+<div class="pair">
+<article><section><h2><i>A</i>模拟原物</h2><small id="object">切角方块</small></section><canvas id="ref" aria-label="模拟原物，拖动或按方向键同步旋转" tabindex="0"></canvas></article>
+<article><section><h2><i>B</i>双视角重建</h2><small>固定外包络</small></section><canvas id="fit" aria-label="固定重建，拖动或按方向键同步旋转" tabindex="0"></canvas></article>
+</div>
+<div class="row tools">
+<p id="help">拖动任一模型同步旋转，也可以用方向键。</p>
+<label><input type="checkbox" id="mark" checked>标出俯视差异</label>
+<button id="reset">恢复视角 ↺</button>
+</div>
+<div id="result" aria-live="polite"><div id="metric"><strong id="count"></strong><small id="units"></small></div>
+<div><strong id="summary"></strong><p id="detail"></p></div></div>
+<p id="error" hidden>数据自检未通过。请使用完整的合成演示文件。</p>
+<footer><span>网格 9 × 8 × 7　·　分母包括背景格　·　自由旋转只帮助观察</span><span>仅演示几何原理，不能衡量临床精度。</span></footer>
+<noscript>请启用本机浏览器的 JavaScript 运行演示。</noscript>
+</main>
+<script id="sample" type="application/json">{"shape":[9,8,7],"fitted":[[1,2,1],[1,2,2],[1,2,3],[1,2,4],[1,3,1],[1,3,2],[1,3,3],[1,3,4],[1,4,1],[1,4,2],[1,4,3],[1,4,4],[1,5,1],[1,5,2],[1,5,3],[1,5,4],[1,6,1],[1,6,2],[1,6,3],[1,6,4],[2,2,1],[2,2,2],[2,2,3],[2,2,4],[2,3,1],[2,3,2],[2,3,3],[2,3,4],[2,4,1],[2,4,2],[2,4,3],[2,4,4],[2,5,1],[2,5,2],[2,5,3],[2,5,4],[2,6,1],[2,6,2],[2,6,3],[2,6,4],[3,2,1],[3,2,2],[3,2,3],[3,2,4],[3,3,1],[3,3,2],[3,3,3],[3,3,4],[3,4,1],[3,4,2],[3,4,3],[3,4,4],[3,5,1],[3,5,2],[3,5,3],[3,5,4],[3,6,1],[3,6,2],[3,6,3],[3,6,4],[4,2,1],[4,2,2],[4,2,3],[4,2,4],[4,3,1],[4,3,2],[4,3,3],[4,3,4],[4,4,1],[4,4,2],[4,4,3],[4,4,4],[4,5,1],[4,5,2],[4,5,3],[4,5,4],[4,6,1],[4,6,2],[4,6,3],[4,6,4],[5,2,1],[5,2,2],[5,2,3],[5,2,4],[5,3,1],[5,3,2],[5,3,3],[5,3,4],[5,4,1],[5,4,2],[5,4,3],[5,4,4],[5,5,1],[5,5,2],[5,5,3],[5,5,4],[5,6,1],[5,6,2],[5,6,3],[5,6,4],[6,2,1],[6,2,2],[6,2,3],[6,2,4],[6,3,1],[6,3,2],[6,3,3],[6,3,4],[6,4,1],[6,4,2],[6,4,3],[6,4,4],[6,5,1],[6,5,2],[6,5,3],[6,5,4],[6,6,1],[6,6,2],[6,6,3],[6,6,4]],"specimens":{"cut":[[1,2,1],[1,2,2],[1,2,3],[1,2,4],[1,3,1],[1,3,2],[1,3,3],[1,3,4],[1,4,1],[1,4,2],[1,4,3],[1,4,4],[1,5,1],[1,5,2],[1,5,3],[1,5,4],[1,6,1],[1,6,2],[1,6,3],[1,6,4],[2,2,1],[2,2,2],[2,2,3],[2,2,4],[2,3,1],[2,3,2],[2,3,3],[2,3,4],[2,4,1],[2,4,2],[2,4,3],[2,4,4],[2,5,1],[2,5,2],[2,5,3],[2,5,4],[2,6,1],[2,6,2],[2,6,3],[2,6,4],[3,2,1],[3,2,2],[3,2,3],[3,2,4],[3,3,1],[3,3,2],[3,3,3],[3,3,4],[3,4,1],[3,4,2],[3,4,3],[3,4,4],[3,5,1],[3,5,2],[3,5,3],[3,5,4],[3,6,1],[3,6,2],[3,6,3],[3,6,4],[4,2,1],[4,2,2],[4,2,3],[4,2,4],[4,3,1],[4,3,2],[4,3,3],[4,3,4],[4,4,1],[4,4,2],[4,4,3],[4,4,4],[4,5,1],[4,5,2],[4,5,3],[4,5,4],[4,6,1],[4,6,2],[4,6,3],[4,6,4],[5,2,1],[5,2,2],[5,2,3],[5,2,4],[5,3,1],[5,3,2],[5,3,3],[5,3,4],[6,2,1],[6,2,2],[6,2,3],[6,2,4],[6,3,1],[6,3,2],[6,3,3],[6,3,4]],"box":[[1,2,1],[1,2,2],[1,2,3],[1,2,4],[1,3,1],[1,3,2],[1,3,3],[1,3,4],[1,4,1],[1,4,2],[1,4,3],[1,4,4],[1,5,1],[1,5,2],[1,5,3],[1,5,4],[1,6,1],[1,6,2],[1,6,3],[1,6,4],[2,2,1],[2,2,2],[2,2,3],[2,2,4],[2,3,1],[2,3,2],[2,3,3],[2,3,4],[2,4,1],[2,4,2],[2,4,3],[2,4,4],[2,5,1],[2,5,2],[2,5,3],[2,5,4],[2,6,1],[2,6,2],[2,6,3],[2,6,4],[3,2,1],[3,2,2],[3,2,3],[3,2,4],[3,3,1],[3,3,2],[3,3,3],[3,3,4],[3,4,1],[3,4,2],[3,4,3],[3,4,4],[3,5,1],[3,5,2],[3,5,3],[3,5,4],[3,6,1],[3,6,2],[3,6,3],[3,6,4],[4,2,1],[4,2,2],[4,2,3],[4,2,4],[4,3,1],[4,3,2],[4,3,3],[4,3,4],[4,4,1],[4,4,2],[4,4,3],[4,4,4],[4,5,1],[4,5,2],[4,5,3],[4,5,4],[4,6,1],[4,6,2],[4,6,3],[4,6,4],[5,2,1],[5,2,2],[5,2,3],[5,2,4],[5,3,1],[5,3,2],[5,3,3],[5,3,4],[5,4,1],[5,4,2],[5,4,3],[5,4,4],[5,5,1],[5,5,2],[5,5,3],[5,5,4],[5,6,1],[5,6,2],[5,6,3],[5,6,4],[6,2,1],[6,2,2],[6,2,3],[6,2,4],[6,3,1],[6,3,2],[6,3,3],[6,3,4],[6,4,1],[6,4,2],[6,4,3],[6,4,4],[6,5,1],[6,5,2],[6,5,3],[6,5,4],[6,6,1],[6,6,2],[6,6,3],[6,6,4]]},"scores":{"cut":{"front":{"pixels":63,"different":0,"excess":0,"missing":0},"side":{"pixels":56,"different":0,"excess":0,"missing":0},"top":{"pixels":72,"different":6,"excess":6,"missing":0}},"box":{"front":{"pixels":63,"different":0,"excess":0,"missing":0},"side":{"pixels":56,"different":0,"excess":0,"missing":0},"top":{"pixels":72,"different":0,"excess":0,"missing":0}}}}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const demo=JSON.parse($('sample').textContent);
+const [nx,ny,nz]=demo.shape, views=['front','side','top'];
+const grid={front:[nx,nz],side:[ny,nz],top:[nx,ny]};
+const canvases=[$('ref'),$('fit')];
+let kind='cut',view='orbit',azimuth=.64,elevation=.69;
+const mask=(points,v)=>new Set(points.map(([x,y,z])=>v==='front'?(nz-1-z)*nx+nx-1-x:
+    v==='side'?(nz-1-z)*ny+y:y*nx+nx-1-x));
+const predicted=Object.fromEntries(views.map(v=>[v,mask(demo.fitted,v)]));
+const scenes={};
+function fail(){ $('error').hidden=false; $('result').hidden=true; throw Error('Projection mismatch') }
+for(const k of ['cut','box']){
+  scenes[k]={};
+  for(const v of views){
+    const ref=mask(demo.specimens[k],v),fit=predicted[v];
+    const extra=new Set([...fit].filter(p=>!ref.has(p)));
+    const missing=[...ref].filter(p=>!fit.has(p));
+    const score=demo.scores[k][v];
+    if(score.pixels!==grid[v][0]*grid[v][1]||score.excess!==extra.size||score.missing!==missing.length||
+       score.different!==extra.size+missing.length)fail();
+    scenes[k][v]={ref,fit,extra};
+  }
+}
+const palette=[
+  ['#37a58e','#1e776f','#83ecd1'],
+  ['#498bc8','#2b6299','#91caff']
+];
+function draw(canvas,i){
+  const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;
+  if(!w||!h)return;
+  const dpr=Math.min(3,window.devicePixelRatio||1);
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  }
+  const c=canvas.getContext('2d');
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  const highlight=i===1 && $('mark').checked;
+  if(view!=='orbit'){
+    const [cols,rows]=grid[view],step=Math.min((w-24)/cols,(h-24)/rows);
+    const real=scenes[kind][view],cells=i===0?real.ref:real.fit;
+    c.translate((w-cols*step)/2,(h-rows*step)/2);
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      const p=row*cols+col,x=col*step,y=row*step;
+      const extra=highlight&&real.extra.has(p);
+      c.fillStyle=extra?'#ffba70':cells.has(p)?palette[i][2]:'#213344';
+      c.fillRect(x+1,y+1,step-2,step-2);
+      if(extra){
+        c.beginPath();c.moveTo(x+step*.32,y+step*.5);c.lineTo(x+step*.68,y+step*.5);
+        c.moveTo(x+step*.5,y+step*.32);c.lineTo(x+step*.5,y+step*.68);
+        c.strokeStyle='#7a421d';c.lineWidth=1.8;c.stroke();
+      }
+    }
+    return;
+  }
+  // Orthographic camera. Cull inward-facing faces and draw back to front.
+  const a=azimuth,b=elevation,sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b);
+  const right=[-ca,sa,0],up=[-sa*sb,-ca*sb,cb],eye=[sa*cb,ca*cb,sb];
+  const scale=Math.min(w/10,h/9.1);
+  const dot=(v,u)=>v[0]*u[0]+v[1]*u[1]+v[2]*u[2];
+  const voxels=i===0?demo.specimens[kind]:demo.fitted;
+  const occupied=new Set(voxels.map(p=>p.join(','))),faces=[];
+  for(const p of voxels){
+    for(let axis=0;axis<3;axis++){
+      if(Math.abs(eye[axis])<1e-7)continue;
+      const sign=Math.sign(eye[axis]),adjacent=p.slice();adjacent[axis]+=sign;
+      if(occupied.has(adjacent.join(',')))continue;
+      // Use the same center of rotation for the two objects.
+      const center=[p[0]-3.5,p[1]-4,p[2]-2.5];center[axis]+=.5*sign;
+      const vertices=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([s,t])=>{
+        const pt=center.slice();pt[(axis+1)%3]+=s;pt[(axis+2)%3]+=t;
+        return [dot(pt,right)*scale,-dot(pt,up)*scale];
+      });
+      const extra=axis===2 && sign===1 && highlight && scenes[kind].top.extra.has(p[1]*nx+nx-1-p[0]);
+      faces.push({depth:dot(center,eye),vertices,color:extra?'#ffba70':palette[i][axis]});
+    }
+  }
+  c.translate(w/2,h/2);
+  c.strokeStyle='#10213788';c.lineWidth=.95;c.lineJoin='round';
+  for(const face of faces.sort((a,b)=>a.depth-b.depth)){
+    c.beginPath();face.vertices.forEach(([x,y],n)=>n?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
+    c.fillStyle=face.color;c.fill();c.stroke();
+  }
+}
+let pending=false;
+function repaint(){
+  if(pending)return;
+  pending=true;requestAnimationFrame(()=>{pending=false;canvases.forEach(draw)});
+}
+function refresh(){
+  const scores=demo.scores[kind],orbit=view==='orbit',top=view==='top'||orbit;
+  const s=scores[orbit?'top':view],d=s.different,hasGap=kind==='cut';
+  for(const k of ['cut','box'])$(k).setAttribute('aria-pressed',String(kind===k));
+  for(const v of [...views,'orbit']){
+    $(v).setAttribute('aria-pressed',String(view===v));
+    if(v==='orbit')continue;
+    const label=$(v).querySelector('small');
+    label.textContent=(v==='top'?'留出':'拟合')+' · '+scores[v].different+' 格差异';
+    label.classList.toggle('diff',scores[v].different>0);
+  }
+  $('object').textContent=hasGap?'切角方块':'完整方块';
+  $('mark').disabled=!hasGap||!top;
+  $('help').textContent=orbit?'拖动任一模型同步旋转，也可以用方向键。':
+    (view==='top'?'从上方看':'参与拟合')+' · '+grid[view].join(' × ')+' 格　拖动可切换到 3D';
+  $('count').textContent=d;$('count').classList.toggle('changed',d>0);
+  $('units').textContent='/ '+s.pixels+' 格不同';
+  $('summary').textContent=(orbit?'俯视检验':view==='top'?'留出的俯视图':view==='front'?'正面投影':'侧面投影')+
+    (d?' · 重建多出 2 × 3 格':' · 两幅投影重合');
+  $('detail').textContent=d?
+    '正面和侧面都看不到缺角。'+($('mark').checked?'橙色标出重建顶面多出的 6 格。':'打开差异标记可定位这 6 格。'):
+    hasGap?'这张剪影参与了重建。切到「俯视」，看看两幅图还能否重合。':
+    '完整方块是对照组，三个方向都吻合。换成「切角方块」再看俯视图。';
+  repaint();
+}
+function preset(v){
+  view=v;
+  [azimuth,elevation]=({front:[0,0],side:[Math.PI/2,0],top:[0,Math.PI/2],orbit:[.64,.69]})[v];
+  refresh();
+}
+for(const v of [...views,'orbit'])$(v).onclick=()=>preset(v);
+for(const k of ['cut','box'])$(k).onclick=()=>{kind=k;refresh()};
+$('mark').onchange=refresh;
+$('reset').onclick=()=>preset('orbit');
+function rotate(x,y){
+  azimuth+=x;elevation=Math.max(-1.55,Math.min(1.55,elevation+y));
+  if(view!=='orbit'){view='orbit';refresh()}else repaint();
+}
+for(const canvas of canvases){
+  let last=null;
+  canvas.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;canvas.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY]};
+  canvas.onpointermove=e=>{
+    if(!last||!canvas.hasPointerCapture(e.pointerId))return;
+    const dx=e.clientX-last[0],dy=e.clientY-last[1];
+    if(dx||dy)rotate(dx*.012,dy*.012);
+    last=[e.clientX,e.clientY];
+  };
+  canvas.onlostpointercapture=()=>{last=null};
+  canvas.onkeydown=e=>{
+    const step={ArrowUp:[0,.13],ArrowDown:[0,-.13],ArrowLeft:[-.13,0],ArrowRight:[.13,0]}[e.key];
+    if(step){e.preventDefault();rotate(...step)}
+  };
+}
+window.addEventListener('resize',repaint);
+refresh();
+</script>
+</body>
+</html>

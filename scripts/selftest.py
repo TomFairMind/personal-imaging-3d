@@ -16,6 +16,7 @@ from pydicom import uid
 from pydicom.dataset import FileDataset, FileMetaDataset
 
 import anatomy
+import holdout
 from dicom_input import convert_ct, xray_preview
 
 
@@ -161,6 +162,47 @@ def exercise_hull(work, hu):
         raise AssertionError("The envelope must remain separate and unscaled.")
 
 
+def exercise_holdout(work):
+    scores = holdout.verify_example()
+    # Define the expected masks directly in screen rows and columns. They
+    # must agree with the demo even if a project / fit axis pair is reversed.
+    front = np.zeros((7,9), bool)
+    side = np.zeros((7,8), bool)
+    top = np.zeros((8,9), bool)
+    front[2:6,2:8] = True
+    side[2:6,2:7] = True
+    top[2:7,2:8] = True
+    cut = top.copy()
+    cut[4:7,2:4] = False
+    fixed = holdout.fit_hull(front,side)
+    box = np.zeros((9,8,7), bool)
+    box[1:7,2:7,1:5] = True
+    np.testing.assert_array_equal(fixed,box)
+    np.testing.assert_array_equal(holdout.project(fixed,"top"),top)
+    if fixed.flags.writeable:
+        raise AssertionError("Expected a frozen two-view result")
+    np.testing.assert_equal(holdout.compare(cut,top)["missing"],6)
+
+    def save(name, mask):
+        path = work / (name+".png")
+        Image.fromarray(mask.astype("uint8")*255).save(path)
+        return path
+
+    args = argparse.Namespace(front=save("f",front),side=save("s",side),rectified=True,
+                              faces=6000,xray=[],out=work/"invalid")
+    args.holdout_top = save("wrong",top.T)
+    rejects("same grid",anatomy.hull,args)
+    for name,mask in (("box",top),("cut",cut)):
+        args.out = work/name
+        args.holdout_top = save(name,mask)
+        anatomy.hull(args)
+        report = json.loads((args.out/"holdout.json").read_text(encoding="utf8"))
+        np.testing.assert_equal(report["scores"],scores[name])
+    # Changing the held-out mask must never change the exported geometry.
+    if (work/"box/view.html").read_bytes() != (work/"cut/view.html").read_bytes():
+        raise AssertionError("The held-out mask altered the reconstruction")
+
+
 def save_mask(folder, name, mask, affine=AFFINE):
     image = nib.Nifti1Image(mask.astype(np.uint8), affine)
     image.header.set_xyzt_units("mm")
@@ -256,6 +298,7 @@ def main():
         ct = exercise_ct(work, hu)
         dx = exercise_dx(work, hu)
         exercise_hull(work, hu)
+        exercise_holdout(work)
         exercise_build(work, out, ct, dx, hu, masks)
     print("Synthetic checks passed. Open view.html in the new demo folder.")
 
