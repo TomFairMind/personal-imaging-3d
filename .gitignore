@@ -1,6 +1,7 @@
 # Allow only reviewed source paths. Never commit case data or trained weights.
 *
 !/.gitignore
+!/LICENSE
 !/README.md
 !/SKILL.md
 !/requirements.txt
