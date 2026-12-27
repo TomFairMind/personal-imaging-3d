@@ -1,4 +1,4 @@
 interface:
-  display_name: "个人影像三维重建与器官核对"
-  short_description: "在本地重建 CT 骨骼与内脏，按膝片比例和牙片轮廓推测局部外形"
-  default_prompt: "使用 $personal-imaging-3d 核对本地影像范围，重建可见结构，生成分层三维视图和器官复核记录。"
+  display_name: "Local CT & X-ray 3D Viewer · 本地影像三维可视化"
+  short_description: "本地 CT 三维重建、分层切片与膝部和牙片 X 光投影对照，仅供可视化"
+  default_prompt: "使用 $personal-imaging-3d 在本机运行合成示例，核对三维结构、切片方向和投影假设。"

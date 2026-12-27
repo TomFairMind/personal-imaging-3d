@@ -1,9 +1,9 @@
 ---
 name: personal-imaging-3d
-description: 在本机从 CT DICOM、NIfTI 与掩膜重建分层三维模型，结合切面和报告逐器官辅助复核。支持按膝关节多体位 X 光的同片比例拟合骨形，按牙片可见轮廓推测局部外形并回投核对。适用于个人影像建模、三维演示、复查对比及就诊、化验、测量与健康时间线归档。仅供可视化和整理，不能自动诊断。
+description: Visualize local CT scans and segmentation masks in 3D from DICOM or NIfTI. Compare slices and X-ray projections for the knee or teeth. Also supports organizing a local health timeline. 适用于本机 CT 分层重建、逐器官对照、膝部和牙片投影拟合、历次复查及就诊、处方、化验和测量时间线整理。仅限资料整理与可视化，不用于诊断。
 ---
 
-# 个人影像三维重建与器官核对
+# Local CT & X-ray 3D Viewer · 本地影像三维可视化
 
 只做膝片或牙片建模时直接进入[投影拟合方法](references/projection-fit.md)，跳过 CT 和分割步骤。离线演示见 [膝部](examples/knee.html) 与 [牙片](examples/teeth.html)。严格区分 CT 分割、投影约束和纯假设。个体输入及衍生结果只保存在授权的本机私有目录。
 

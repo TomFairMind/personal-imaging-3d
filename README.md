@@ -1,4 +1,12 @@
-# 个人影像三维重建与器官核对
+# Local CT & X-ray 3D Viewer · 本地 CT 三维重建与 X 光投影对照
+
+**[Agent Skill](SKILL.md) · [Knee demo](examples/knee.html) · [Dental demo](examples/teeth.html) · [MIT](LICENSE)**
+
+Explore DICOM or NIfTI CT volumes, segmentation masks and corresponding slices locally. Compare knee and dental X-ray projections using synthetic examples. The two HTML demos run offline after download in a WebGL 2 browser. They illustrate how different 3D shapes can produce similar projections. For visualization and record keeping only. No diagnosis or surgical measurements.
+
+To install, copy the complete `personal-imaging-3d` folder (rename it from `personal-imaging-3d-main` if you downloaded the ZIP) into your agent's skills directory. For feedback, [open an issue using only the synthetic examples](https://github.com/TomFairMind/personal-imaging-3d/issues/new). Never attach personal images, reports, identifiers or private logs.
+
+## 中文使用说明
 
 一个在本机使用的中文 Agent Skill。用 CT 生成可旋转、平移、缩放的分层三维模型。选中一个结构就能回看对应的示例切片，开关分割轮廓，核对来源。无需网页服务器。
 
