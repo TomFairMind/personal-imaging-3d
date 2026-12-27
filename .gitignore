@@ -17,3 +17,13 @@
 !/scripts/selftest.py
 !/scripts/viewer.html
 !/scripts/slices.html
+!/scripts/knee_ratio.py
+!/scripts/dental_surface.py
+!/scripts/projection_fit.py
+!/scripts/fit_view.html
+!/scripts/test_projection_fit.py
+!/references/projection-fit.md
+# Only regenerated, verified synthetic HTML belongs in examples.
+!/examples/
+!/examples/knee.html
+!/examples/teeth.html

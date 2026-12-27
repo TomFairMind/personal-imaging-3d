@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>投影与三维拟合 · 离线对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#080e15;--card:#101923;--line:#273644;--ink:#edf3f6;--muted:#aec0cd;--green:#82ead2;--warm:#ffcf90;--stage:clamp(310px,49vh,680px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+main{width:min(1570px,100%);padding:20px clamp(14px,3vw,50px) 40px;margin:auto}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(20px,2vw,29px);font-weight:650;line-height:1.35}
+h2,summary{font-size:16px;font-weight:600}
+small,p,.hint{font-size:13px;color:var(--muted)}
+button,select,input,summary{cursor:pointer;font:inherit;accent-color:var(--green)}
+button,select{background:#16222d;color:inherit;border:1px solid #324555;border-radius:8px;font-size:13px;min-height:36px;padding:5px 12px}
+button:hover,select:hover,button[aria-pressed=true]{border-color:#508981;color:var(--green);background:#163637}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+[hidden]{display:none!important}
+.bar,.group,header,nav,.blend,.parts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{gap:10px 14px;margin-bottom:13px}
+header svg{flex:none;color:var(--green)}
+#badge{background:#3a2d20;color:var(--warm);padding:3px 10px;font-weight:600;font-size:13px;border:1px solid #674c30;border-radius:7px}
+.push{margin-left:auto}
+header small{letter-spacing:1px}
+.caution{padding:10px 14px;border-left:3px solid #bc8953;background:#1d1d1e;margin-bottom:16px;border-radius:0 8px 8px 0}
+.caution strong{color:var(--warm);font-weight:600}
+#note{margin-top:3px;color:#d1d2d2}
+.compare{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.card,details{border:1px solid var(--line);border-radius:14px;background:var(--card);min-width:0;overflow:hidden}
+.bar{justify-content:space-between;padding:10px 15px;border-bottom:1px solid var(--line);min-height:60px}
+.bar span{font:600 12px ui-monospace,monospace;color:var(--green);letter-spacing:1px;margin-right:8px}
+.group{gap:5px;max-width:100%}
+select{max-width:min(36vw,300px);min-width:80px}
+#projection .group{flex:1;justify-content:flex-end}
+#projection select{min-width:0;flex:1;max-width:260px;text-overflow:ellipsis}
+.viewport{height:var(--stage);position:relative;overflow:hidden}
+#model .viewport{background:radial-gradient(ellipse at 50% 48%,#223341 0%,#0a1119 79%)}
+canvas,figure img{width:100%;height:100%;display:block}
+canvas{cursor:grab;touch-action:none;outline-offset:-3px}
+canvas:active{cursor:grabbing}
+figure{background:#030508}figure img{object-fit:contain}
+#status,#missing{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:var(--warm);width:90%;pointer-events:none}
+#axes{position:absolute;bottom:8px;left:10px;font-size:12px;background:#0b121ce6;color:var(--muted);border-radius:6px;padding:3px 8px;pointer-events:none}
+nav,.blend,.annotation,.partPanel{padding:11px 15px;border-top:1px solid var(--line)}
+nav button{min-width:38px}
+nav .hint{font-size:12px}
+.blend{gap:10px}
+#sliderLabel{flex-basis:100%;font-weight:600}
+.blend input{flex:1;min-width:64px;margin:0;height:32px}
+.blend output{font:600 13px ui-monospace,monospace;color:var(--green);text-align:right;min-width:42px}
+.blend p{width:100%;font-size:12px}
+.annotation p+p{margin-top:6px}
+#viewNote{color:var(--ink)}
+#partMethods{font-size:12px;margin-top:9px}
+.parts label{display:flex;align-items:center;padding:5px 10px;gap:7px;border:1px solid #33434d;border-radius:18px;cursor:pointer;font-size:13px}
+.parts label:has(input:checked){background:#1b2b34}
+.parts input{margin:0;width:15px;height:15px}
+.parts i{width:10px;height:10px;border-radius:50%;flex:none}
+details{margin-top:14px}
+summary{padding:14px 17px}
+summary small{margin-left:10px;font-weight:400}
+.data{padding:0 16px 16px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 10px;border-top:1px solid var(--line)}
+thead th{color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left;width:40%}
+td:last-child{color:var(--green)}
+td small{display:block;font-size:12px}
+.data p{margin-top:9px}
+@media(max-width:1040px){
+  .compare{grid-template-columns:1fr 1fr}
+  .bar,nav,.blend,.annotation,.partPanel{padding:10px}
+  button,select{padding:5px 9px}
+  nav .hint{order:5;width:100%}
+}
+@media(max-width:790px){
+  main{padding:13px 10px 24px}
+  .compare{grid-template-columns:minmax(0,1fr);gap:12px}
+  .viewport{height:clamp(260px,45svh,500px)}
+  #projection .viewport{height:clamp(260px,47svh,500px)}
+  .bar{min-height:54px}
+  header{gap:8px}header svg,header small{display:none}
+  .caution{padding:9px 11px;margin-bottom:12px}
+  .caution strong{font-size:13px}
+  button,select{min-height:38px}
+  .blend{gap:6px}
+  .data{padding:0 9px 12px}
+  th,td{padding:8px 4px;font-size:12px}
+  th:first-child,td:first-child{width:34%}
+  summary{padding:12px;font-size:15px}
+  summary small{display:block;margin:3px 0 0}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg width="29" height="31" viewBox="0 0 30 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M15 2 28 9.5v13L15 30 2 22.5v-13ZM2 9.5l13 7.4 13-7.4M15 17v13"/><path d="M15 2v13L2 22.5M15 15l13 7.5" stroke-dasharray="2 2" opacity=".55"/></svg>
+<h1 id="title">投影与三维拟合</h1>
+<span id="badge"></span><small class="push">离线查看</small>
+</header>
+<div class="caution"><strong id="limit"></strong><p id="note"></p></div>
+<div class="compare">
+<section class="card" id="model" aria-labelledby="modelTitle">
+<div class="bar">
+<h2 id="modelTitle"><span>3D</span>推测模型</h2>
+<div class="group" role="group" aria-label="观察方向">
+<button data-view="0">正面</button><button data-view="1">侧面</button><button data-view="2">背面</button>
+</div>
+</div>
+<div class="viewport">
+<canvas id="stage" tabindex="0" aria-label="三维模型。方向键旋转，按住 Shift 加方向键平移，加减键缩放，Home 复位。"></canvas>
+<p id="axes"></p><p id="status" role="status" hidden></p>
+</div>
+<nav aria-label="三维操作">
+<button id="move" aria-pressed="false">平移</button>
+<span class="hint" id="hint">拖动旋转 · 滚轮或双指缩放 · 双指平移</span>
+<div class="group push">
+<button id="out" aria-label="缩小">−</button><button id="in" aria-label="放大">+</button>
+<button id="home" title="恢复初始视角、全部结构及默认形状">复位</button>
+</div>
+</nav>
+<div class="blend">
+<label id="sliderLabel" for="blend" hidden>调整假设厚度</label>
+<button id="base">参考</button>
+<input id="blend" type="range" min="0" max="100" value="100" aria-label="三维形状从参考到拟合的插值">
+<button id="fit">拟合</button><output id="percent" for="blend">100%</output>
+<p id="sliderHint">滑杆只改变三维形状。百分比表示两种形状间的过渡位置，不代表准确率。</p>
+</div>
+<div class="partPanel">
+<div class="parts" id="parts" role="group" aria-label="切换结构可见性"><button id="all">全部显示</button></div>
+<p id="partMethods"></p>
+</div>
+</section>
+<section class="card" id="projection" aria-labelledby="imageTitle">
+<div class="bar">
+<h2 id="imageTitle"><span>2D</span>投影对照</h2>
+<div class="group">
+<select id="view" aria-label="选择二维投影"></select>
+<button id="mark" aria-pressed="false">显示轮廓</button>
+</div>
+</div>
+<figure class="viewport">
+<img id="image" alt="二维投影" hidden>
+<p id="missing" role="status" hidden>暂无可显示的投影</p>
+</figure>
+<div class="annotation">
+<p id="viewNote"></p>
+<p>二维图和轮廓为固定参考。旋转模型或拖动滑杆时，它们保持不变。</p>
+</div>
+</section>
+</div>
+<details id="metrics">
+<summary>比例对照<small id="metricCount"></small></summary>
+<div class="data">
+<table aria-label="拟合前、投影目标及拟合后的比例">
+<thead><tr><th scope="col">项目与视图</th><th scope="col">拟合前</th><th scope="col">目标</th><th scope="col">拟合后</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p>表中数值为固定的无单位比例。即使这些比例相同，其他视角下的形状仍可能不同。</p>
+</div>
+</details>
+</main>
+<!-- When embedding JSON, encode each literal less-than sign as a JSON Unicode escape. -->
+<script id="scene" type="application/json">__FIT_JSON__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {title,badge,note,parts=[],views=[],rows=[],kind}=JSON.parse($('scene').textContent);
+$('scene').remove();
+const teeth=kind==='teeth';
+if(title)document.title=$('title').textContent=title;
+$('badge').textContent=badge||'模拟演示';
+$('note').textContent=note||'';
+$('limit').textContent=teeth
+  ?'二维轮廓无法确定牙齿的厚度、前后位置和背面形状。画面左右仅按图像显示。仅供演示，不能用于诊断。'
+  :'不同的三维形状可以产生相似的二维投影。深度和被遮挡的结构仍有不确定性。仅供演示，不能用于诊断。';
+const viewButtons=[...document.querySelectorAll('[data-view]')];
+if(teeth){
+  viewButtons.forEach((button,i)=>button.textContent=['原片方向','转侧','背面'][i]);
+  $('sliderLabel').hidden=false;
+  $('blend').setAttribute('aria-label','调整假设厚度');
+  $('base').textContent='假设较薄';$('fit').textContent='假设较厚';
+  $('sliderHint').textContent='两端均为推测。转到侧面，看同一轮廓怎样对应不同厚度。百分比只表示滑杆位置。';
+}
+function add(parent,tag,text){
+  const child=document.createElement(tag);
+  if(text!=null)child.textContent=text;
+  parent.append(child);
+  return child;
+}
+
+// Only inline PNGs are accepted. Projection controls work even without WebGL.
+const image=$('image'),mark=$('mark'),select=$('view');
+function isPNG(src){return typeof src==='string'&&/^data:image\/png;base64,/i.test(src)}
+function chooseView(marked){
+  const view=views[select.selectedIndex];
+  mark.disabled=!isPNG(view?.overlay);
+  marked=marked&&!mark.disabled;
+  mark.textContent=marked?'隐藏轮廓':'显示轮廓';
+  mark.setAttribute('aria-pressed',marked);
+  const src=marked?view.overlay:view?.src;
+  $('viewNote').textContent=view?.note||'';
+  image.alt=(view?.label||'二维投影')+(marked?' · 轮廓已显示':'');
+  image.hidden=!isPNG(src);
+  $('missing').hidden=!image.hidden;
+  if(image.hidden)image.removeAttribute('src');
+  else image.src=src;
+}
+image.onerror=()=>{image.hidden=true;$('missing').hidden=false};
+for(const view of views)add(select,'option',view.label);
+select.disabled=views.length<2;
+select.onchange=()=>chooseView(mark.getAttribute('aria-pressed')==='true');
+mark.onclick=()=>chooseView(mark.getAttribute('aria-pressed')!=='true');
+chooseView(false);
+$('metrics').hidden=!rows.length;
+$('metricCount').textContent=rows.length+' 项 · 无单位 · 展开查看拟合前后';
+for(const row of rows){
+  const tr=add($('rows'),'tr'),label=add(tr,'td',row.label);
+  add(label,'small',row.view);
+  for(const value of [row.before,row.target,row.after])
+    add(tr,'td',Number.isFinite(value)?value.toFixed(4):'—');
+}
+
+const canvas=$('stage'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
+const uniforms={};
+let program,origin,radius,extent,frame=0;
+let yaw=0,pitch=0,panX=0,panY=0,zoom=1,move=false;
+function schedule(){if(!frame)frame=requestAnimationFrame(render)}
+function decode(data,Type){
+  const raw=atob(data),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return new Type(bytes.buffer);
+}
+function normals(v,f){
+  const n=new Float32Array(v.length);
+  for(let i=0;i<f.length;i+=3){
+    const a=3*f[i],b=3*f[i+1],c=3*f[i+2];
+    const x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2];
+    const u=v[c]-v[a],w=v[c+1]-v[a+1],t=v[c+2]-v[a+2];
+    const nx=y*t-z*w,ny=z*u-x*t,nz=x*w-y*u;
+    for(let j=i;j<i+3;j++){
+      const k=3*f[j];
+      n[k]+=nx;n[k+1]+=ny;n[k+2]+=nz;
+    }
+  }
+  for(let i=0;i<n.length;i+=3){
+    const len=Math.hypot(n[i],n[i+1],n[i+2])||1;
+    n[i]/=len;n[i+1]/=len;n[i+2]/=len;
+  }
+  return n;
+}
+function shader(type,source){
+  const s=gl.createShader(type);
+  gl.shaderSource(s,source);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('图形着色器不可用');
+  gl.attachShader(program,s);gl.deleteShader(s);
+}
+function setup(){
+  if(!parts.length)throw Error('暂无三维结构');
+  if(!gl)throw Error('三维浏览需要 WebGL 2。仍可查看二维投影与比例对照。');
+  program=gl.createProgram();
+  shader(gl.VERTEX_SHADER,`#version 300 es
+  layout(location=0) in vec3 basePos;
+  layout(location=1) in vec3 fitPos;
+  layout(location=2) in vec3 baseNormal;
+  layout(location=3) in vec3 fitNormal;
+  uniform vec3 origin,axisX,axisY,axisZ;
+  uniform vec2 shift;
+  uniform float amount;
+  out vec3 n;
+  void main(){
+    vec3 v=mix(basePos,fitPos,amount)-origin;
+    vec3 normal=mix(baseNormal,fitNormal,amount);
+    gl_Position=vec4(dot(v,axisX)+shift.x,dot(v,axisY)+shift.y,-dot(v,axisZ),1.);
+    n=vec3(dot(normal,normalize(axisX)),dot(normal,normalize(axisY)),dot(normal,normalize(axisZ)));
+  }`);
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+  precision highp float;
+  in vec3 n;
+  uniform vec3 tint;
+  out vec4 color;
+  void main(){
+    vec3 N=n/max(length(n),0.00001);
+    if(N.z<0.)N=-N;
+    vec3 L=normalize(vec3(-.48,.65,.83));
+    float d=max(dot(N,L),0.);
+    float shine=pow(max(dot(N,normalize(L+vec3(0.,0.,1.))),0.),32.);
+    float rim=pow(max(0.,1.-N.z),3.);
+    color=vec4(tint*(.34+.72*d)+vec3(.13*shine)+vec3(.10,.14,.16)*rim,1.);
+  }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('图形程序不可用');
+  gl.useProgram(program);
+  for(const key of ['origin','axisX','axisY','axisZ','shift','amount','tint'])
+    uniforms[key]=gl.getUniformLocation(program,key);
+  const low=[Infinity,Infinity,Infinity],high=low.map(x=>-x);
+  for(const p of parts){
+    const base=decode(teeth?p.thin:p.base,Float32Array),fit=decode(teeth?p.thick:p.fit,Float32Array),f=decode(p.faces,Uint32Array);
+    delete p.base;delete p.fit;delete p.thin;delete p.thick;delete p.faces;
+    if(!base.length||base.length!==fit.length||base.length%3||!f.length||f.length%3||
+       f.some(i=>3*i>=base.length))throw Error('三维网格的顶点与面不匹配');
+    for(let i=0;i<base.length;i++){
+      const j=i%3;
+      low[j]=Math.min(low[j],base[i],fit[i]);high[j]=Math.max(high[j],base[i],fit[i]);
+    }
+    p.vao=gl.createVertexArray();gl.bindVertexArray(p.vao);
+    [base,fit,normals(base,f),normals(fit,f)].forEach((data,j)=>{
+      gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,0,0);
+    });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,f,gl.STATIC_DRAW);
+    if(!/^#[0-9a-f]{6}$/i.test(p.color))p.color='#d1e0e5';
+    p.size=f.length;p.rgb=[1,3,5].map(i=>parseInt(p.color.slice(i,i+2),16)/255);
+    p.visible=true;
+  }
+  origin=low.map((v,i)=>(v+high[i])/2);
+  extent=low.map((v,i)=>origin[i]-v);
+  radius=Math.hypot(...extent);
+  if(!Number.isFinite(radius)||!radius)throw Error('三维网格范围无效');
+  gl.uniform3fv(uniforms.origin,origin);
+  gl.enable(gl.DEPTH_TEST);
+}
+function render(){
+  frame=0;
+  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+  if(!w||!h)return;
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  }
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
+  // Fixed magnification across rotations and slider positions. Both endpoints are in frame.
+  const k=.88*Math.min(w/Math.hypot(extent[0],extent[1]),h/radius)*zoom;
+  // Knee front looks from +Y with +X on screen left. Teeth use image-local X to the right.
+  const sign=teeth?1:-1;
+  gl.uniform3f(uniforms.axisX,sign*c*k/w,-sign*s*k/w,0);
+  gl.uniform3f(uniforms.axisY,-s*b*k/h,-c*b*k/h,a*k/h);
+  gl.uniform3f(uniforms.axisZ,s*a/(radius*1.1),c*a/(radius*1.1),b/(radius*1.1));
+  gl.uniform2f(uniforms.shift,2*panX/w,-2*panY/h);
+  gl.uniform1f(uniforms.amount,Number($('blend').value)/100);
+  for(const p of parts)if(p.visible){
+    gl.bindVertexArray(p.vao);gl.uniform3fv(uniforms.tint,p.rgb);
+    gl.drawElements(gl.TRIANGLES,p.size,gl.UNSIGNED_INT,0);
+  }
+}
+function controls(){
+  for(const p of parts){
+    const label=add($('parts'),'label');
+    p.box=add(label,'input');p.box.type='checkbox';p.box.checked=true;
+    add(label,'i').style.backgroundColor=p.color;
+    add(label,'span',p.label||p.name);
+    p.box.onchange=()=>{p.visible=p.box.checked;updateParts()};
+  }
+  function updateParts(){
+    const shown=parts.filter(p=>p.visible);
+    $('status').hidden=shown.length>0;
+    $('status').textContent='所有结构已隐藏，可点「全部显示」恢复。';
+    $('partMethods').textContent=shown.filter(p=>p.method).map(p=>(p.label||p.name)+' · '+p.method).join('　');
+    schedule();
+  }
+  $('all').onclick=()=>{for(const p of parts)p.visible=p.box.checked=true;updateParts()};
+  const slider=$('blend');
+  function changeShape(value){
+    slider.value=value;
+    $('percent').value=slider.value+'%';
+    $('base').setAttribute('aria-pressed',slider.value==='0');
+    $('fit').setAttribute('aria-pressed',slider.value==='100');
+    schedule();
+  }
+  slider.oninput=()=>changeShape(slider.value);
+  $('base').onclick=()=>changeShape(0);
+  $('fit').onclick=()=>changeShape(100);
+  function panMode(active){
+    move=active;$('move').setAttribute('aria-pressed',move);
+    $('hint').textContent=(move?'拖动平移':'拖动旋转')+' · 滚轮或双指缩放 · 双指平移';
+  }
+  $('move').onclick=()=>panMode(!move);
+  function direction(index){
+    viewButtons.forEach((button,i)=>button.setAttribute('aria-pressed',i===index));
+    $('axes').textContent=(teeth?['原片方向 · 画面左右按图像显示','转侧 · 厚度为推测','背面 · 按模型推测']:
+      ['正面 · 画面左为受检者右侧','侧面 · 画面右为前方','背面 · 画面右为受检者右侧'])[index]||'自由视角 · 推测形状';
+  }
+  function view(index){
+    yaw=index*Math.PI/2;pitch=panX=panY=0;zoom=1.12;direction(index);schedule();
+  }
+  viewButtons.forEach((button,index)=>button.onclick=()=>view(index));
+  function home(){
+    panMode(false);changeShape(100);$('all').click();view(0);
+    if(teeth){yaw=Math.PI/9;direction(-1)}
+  }
+  $('home').onclick=home;
+  function magnify(factor){zoom=Math.max(.2,Math.min(16,zoom*factor));schedule()}
+  $('out').onclick=()=>magnify(.8);$('in').onclick=()=>magnify(1.25);
+  function rotate(dx,dy){
+    yaw+=dx*(teeth?-.009:.009);pitch=Math.max(-1.56,Math.min(1.56,pitch+dy*.009));
+    direction(-1);schedule();
+  }
+  function pan(dx,dy){panX+=dx;panY+=dy;schedule()}
+  canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.002))};
+  canvas.oncontextmenu=e=>e.preventDefault();
+  const pointers=new Map();
+  function gesture(){
+    const [a,b=a]=pointers.values();
+    return [(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)];
+  }
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)};
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
+  canvas.onpointermove=e=>{
+    if(!pointers.has(e.pointerId))return;
+    const [x,y,d]=gesture();pointers.set(e.pointerId,e);
+    const [xx,yy,dd]=gesture();
+    if(pointers.size>1||e.shiftKey||e.buttons===2||move){
+      pan(xx-x,yy-y);if(d&&dd)magnify(dd/d);
+    }else rotate(xx-x,yy-y);
+  };
+  canvas.onkeydown=e=>{
+    const shift=e.shiftKey?pan:rotate;
+    const keys={ArrowLeft:()=>shift(-10,0),ArrowRight:()=>shift(10,0),
+      ArrowUp:()=>shift(0,-10),ArrowDown:()=>shift(0,10),Home:home,
+      '+':()=>magnify(1.25),'=':()=>magnify(1.25),'-':()=>magnify(.8)};
+    if(Object.hasOwn(keys,e.key)){e.preventDefault();keys[e.key]()}
+  };
+  new ResizeObserver(schedule).observe(canvas);
+  home();
+}
+function unavailable(message){
+  $('status').textContent=message;$('status').hidden=false;$('axes').hidden=true;
+  for(const el of document.querySelectorAll('#model button, #model input'))el.disabled=true;
+}
+canvas.onwebglcontextlost=()=>unavailable('图形上下文已中断，请重新打开此离线文件。');
+try{setup();controls()}catch(error){unavailable(error.message)}
+</script>
+</body>
+</html>

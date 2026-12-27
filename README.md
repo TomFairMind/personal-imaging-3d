@@ -4,11 +4,26 @@
 
 [使用说明](SKILL.md) · [逐器官复核](references/organ-review.md) · [个人健康时间线](references/health-timeline.md) · [合成测试代码](scripts/selftest.py)
 
+## 直接打开两套三维演示
+
+下载仓库 ZIP 并解压，在支持 WebGL 2 的浏览器中直接打开下面的 HTML 文件。无需安装 Python 或连接服务器。两个演示都使用虚构数据。
+
+| 演示文件 | 可以试什么 |
+|---|---|
+| [examples/knee.html](examples/knee.html) | 拖动「参考 → 拟合」，切换四种投影，比较八组同片比例与拟合前后的轮廓 |
+| [examples/teeth.html](examples/teeth.html) | 切到侧面调节假设厚度，再回原片方向，观察同一轮廓怎样对应不同的三维形状 |
+
+[投影拟合方法、手工取点和输入格式](references/projection-fit.md)。两套方法都不能从普通 X 光恢复唯一的真实三维解剖。
+
+## 选择输入和方法
+
 | 手头的资料 | 可以得到什么 |
 |---|---|
 | 常规 CT DICOM 序列 | 保留物理方向和层位对应关系的体积，以及多窗预览 |
 | CT 与同一网格的结构掩膜 | 按现有分割显示骨骼、内脏、肌肉和血管，导出离线 HTML、分层 GLB 和位置索引 |
 | DX / CR 原片 | 在同一网页独立查看二维投影，不自动对准 CT |
+| 膝部多体位片上的人工跨度 | 按同片比例调整参考骨形，列出未吻合的比例 |
+| 牙片与手描可见边界 | 回投轮廓，用滑杆比较不同厚度假设，按片分别显示 |
 | 经过几何校正的正交二值轮廓 | 独立的模拟外包络，无物理尺度，不恢复内部结构 |
 | 正式影像报告 | 对照检查范围、原文、已看的切面、局限与待核实问题 |
 
@@ -22,6 +37,8 @@ python3 -m venv .venv
 python -m pip install -r requirements.txt
 DEMO="$(mktemp -d)"
 python -B scripts/selftest.py --out "$DEMO/example"
+python -B scripts/projection_fit.py demo --out "$DEMO/fit"
+python -B scripts/test_projection_fit.py
 echo "$DEMO/example/view.html"
 ```
 
