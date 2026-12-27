@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>CT 结构浏览 · 离线</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#263039;--muted:#a3b2be;--accent:#7ce4ce}
+body{margin:0;background:#080d12;color:#ecf2f6;font:14px/1.55 system-ui,"PingFang SC",sans-serif}
+header,nav,footer,.line,.row{display:flex;align-items:center;gap:8px}
+header{padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:18px;letter-spacing:1px}h2{font-size:15px}
+small,footer,#meta,#count,summary span{color:var(--muted);font-size:12px}
+header span{font:600 11px monospace;color:var(--accent);letter-spacing:2px}
+button,input,summary{cursor:pointer;accent-color:var(--accent)}
+button{font:inherit;font-size:13px;white-space:nowrap;border:1px solid #34424d;background:#15202a;color:inherit;border-radius:7px;padding:6px 11px}
+button:hover,button[aria-pressed=true]{background:#193a39;color:var(--accent);border-color:#457d76}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 318px;height:calc(100vh - 120px);height:calc(100dvh - 120px);min-height:490px}
+section{position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#17232e,transparent 73%)}
+canvas{display:block;touch-action:none;cursor:grab;width:100%;height:100%}
+canvas:active{cursor:grabbing}
+nav{position:absolute;left:12px;right:12px;top:12px;flex-wrap:wrap;gap:5px}
+nav button{background:#0b141de6}
+.spacer{margin-left:auto}
+#hint,#error{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);max-width:95%;width:max-content;text-align:center;font-size:12px;color:#c0cdd5;background:#09111bd9;padding:5px 10px;border-radius:6px;pointer-events:none}
+#error{bottom:45%;color:#ffd7aa}
+aside{background:#0f161e;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.panel{padding:14px;border-bottom:1px solid var(--line)}
+#active{font-weight:600;color:var(--accent);overflow-wrap:anywhere}
+#meta{margin:5px 0 10px;overflow-wrap:anywhere}
+#opacity{min-width:40px;flex:1}output{min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+#layers{padding:0 10px 12px;overflow:auto}
+summary{font-weight:600;padding:10px 5px;color:#b7c9d6}
+summary span{margin-left:8px;font-weight:400}
+.row{padding:1px 5px;border-radius:6px}
+.row.chosen{background:#183033}
+.row input{width:17px;height:17px;flex:none}
+.row i{width:10px;height:10px;border-radius:50%;flex:none}
+.row button{text-align:left;flex:1;white-space:normal;overflow-wrap:anywhere;background:transparent;border:none}
+.row.chosen button{color:var(--accent)}
+.row em{color:#fbcc8a;font-size:11px;font-style:normal;flex:none}
+footer{border-top:1px solid var(--line);padding:12px 20px;flex-wrap:wrap}
+#review{border-top:1px solid var(--line);padding:0 16px 24px;background:#101820}
+#review>summary{color:var(--accent);padding:14px 0}
+#review .line{flex-wrap:wrap;margin:10px 0 18px}
+dialog{background:#0e161e;color:inherit;border:1px solid var(--line);border-radius:10px;padding:0;width:96vw;height:94vh;max-width:none;max-height:none}
+dialog::backdrop{background:#000d}
+dialog[open]{display:flex;flex-direction:column}
+dialog .line{padding:10px;flex-wrap:wrap}
+#caption{overflow-wrap:anywhere;flex:1;min-width:120px}
+#sheet{overflow:auto;flex:1;background:#000}
+#sheet img{display:block;margin:auto;width:100%;height:100%;object-fit:contain}
+#sheet.native img{width:auto;height:auto;max-width:none}
+@media(max-width:740px){
+header{padding:10px 12px}header small{display:none}main{display:flex;flex-direction:column;height:auto;min-height:0}
+section{height:56vh;height:56svh;min-height:310px}
+aside{max-height:62vh;border:0;border-top:1px solid var(--line)}
+.panel{padding:10px 12px}#layers{min-height:128px}
+nav{left:6px;right:6px;top:6px}nav button{padding:6px 8px}
+footer{padding:10px 12px}#hint{font-size:11px}
+}
+</style>
+<header><span>CT / 3D</span><h1>结构浏览</h1><small>离线查看</small><button class="spacer" id="openReview" hidden>二维对照</button></header>
+<main>
+<section>
+<canvas id="stage" aria-label="三维结构，方向键旋转，加减键缩放，Home 复位" tabindex="0"></canvas>
+<nav aria-label="从受检者的指定方位观察">
+<button data-view="0">前</button><button data-view="2">后</button><button data-view="-1">左</button><button data-view="1">右</button>
+<button id="move" aria-pressed="false">平移</button>
+<button class="spacer" id="out" aria-label="缩小">−</button><button id="in" aria-label="放大">+</button><button id="home">复位</button>
+</nav>
+<p id="error" role="status" hidden></p>
+<p id="hint">方位按受检者本人标注 · 拖动旋转 · 滚轮或双指缩放 · 双指平移</p>
+</section>
+<aside>
+<div class="panel">
+<div class="line"><h2>图层</h2><small id="count"></small><button class="spacer" id="all">全显</button><button id="solo">单独看</button></div>
+</div>
+<div class="panel" id="inspector">
+<div class="line"><p id="active"></p><button id="locate" class="spacer">核对切片</button></div><p id="meta"></p>
+<label class="line">不透明度<input id="opacity" type="range" min="0" max="100"><output id="value"></output></label>
+</div>
+<div id="layers"></div>
+</aside>
+</main>
+<footer>模型仅供浏览。自动分割、阈值提取均为估计，触及扫描边界的结构可能不完整。模拟数据仅用于演示。请以原始影像及正式报告为准。</footer>
+<details id="review" hidden><summary>二维影像对照</summary></details>
+<dialog id="viewer">
+<div class="line"><strong id="caption"></strong><button id="mark" hidden>显示轮廓</button><button id="native">预览尺寸</button><button id="close">关闭</button></div>
+<div id="sheet"><img alt="二维对照图"></div>
+</dialog>
+<script id="scene" type="application/json">__SCENE_JSON__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {parts=[],xrays=[],sheets=[]}=JSON.parse($('scene').textContent);
+$('scene').remove();
+function add(parent,tag,text){
+  const el=document.createElement(tag);
+  if(text!=null)el.textContent=text;
+  parent.append(el);return el;
+}
+const dialog=$('viewer'),sheet=$('sheet'),img=sheet.querySelector('img');
+function imageSize(native){
+  sheet.classList.toggle('native',native);
+  $('native').textContent=native?'适应窗口':'预览尺寸';
+  sheet.scrollTo(0,0);
+}
+$('native').onclick=()=>imageSize(!sheet.classList.contains('native'));
+$('close').onclick=()=>dialog.close();
+dialog.onclose=()=>{img.removeAttribute('src');$('mark').onclick=null};
+function gallery(title,images){
+  if(!images.length)return;
+  $('review').hidden=$('openReview').hidden=false;
+  add($('review'),'h2',title);
+  const line=add($('review'),'div');line.className='line';
+  for(const item of images){
+    if(!/^data:image\/(png|jpeg|webp);base64,/i.test(item.src))continue;
+    const open=add(line,'button',item.label);
+    item.open=()=>open.click();
+    open.onclick=()=>{
+      $('caption').textContent=title+' · '+item.label;
+      const mark=$('mark');
+      mark.hidden=!item.overlay;mark.textContent='显示轮廓';
+      let overlay=false;
+      mark.onclick=()=>{
+        overlay=!overlay;
+        img.src=overlay?item.overlay:item.src;
+        mark.textContent=overlay?'隐藏轮廓':'显示轮廓';
+      };
+      img.src=item.src;dialog.showModal();imageSize(false);
+    };
+  }
+}
+gallery('CT 切片对照图',sheets);
+gallery('X 光片 · 未与 CT 配准，不能直接叠加',xrays);
+$('openReview').onclick=()=>{$('review').open=true;$('review').scrollIntoView()};
+
+const canvas=$('stage'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
+let program,origin,radius,selected,frame=0;
+let yaw=0,pitch=0,zoom=1,panX=0,panY=0,move=false;
+function schedule(){if(!frame)frame=requestAnimationFrame(render)}
+function decoded(data,Type){
+  const raw=atob(data),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return new Type(bytes.buffer);
+}
+function shader(kind,source){
+  const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('图形着色器不可用');
+  gl.attachShader(program,s);gl.deleteShader(s);
+}
+const uniforms={};
+function setup(){
+  if(!parts.length)throw Error('暂无三维结构');
+  if(!gl)throw Error('浏览器未启用 WebGL 2，无法显示三维模型');
+  program=gl.createProgram();
+  shader(gl.VERTEX_SHADER,`#version 300 es
+  layout(location=0) in vec3 vertex;
+  layout(location=1) in vec3 normal;
+  uniform vec3 origin,axisX,axisY,axisZ;
+  uniform vec2 shift;
+  out vec3 n;
+  void main(){
+    vec3 v=vertex-origin;
+    gl_Position=vec4(dot(v,axisX)+shift.x,dot(v,axisY)+shift.y,-dot(v,axisZ),1.);
+    n=vec3(dot(normal,normalize(axisX)),dot(normal,normalize(axisY)),dot(normal,normalize(axisZ)));
+  }`);
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+  precision highp float;
+  in vec3 n;
+  uniform vec4 tint;
+  out vec4 color;
+  void main(){
+    vec3 N=n/max(length(n),0.00001);
+    if(N.z<0.)N=-N;
+    vec3 L=normalize(vec3(-.45,.66,.8));
+    float d=max(dot(N,L),0.);
+    float shine=pow(max(dot(N,normalize(L+vec3(0.,0.,1.))),0.),26.);
+    float rim=pow(1.-N.z,3.);
+    color=vec4(tint.rgb*(.32+.74*d)+vec3(.15*shine+.10*rim),tint.a);
+  }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('图形程序不可用');
+  gl.useProgram(program);
+  for(const key of ['origin','axisX','axisY','axisZ','shift','tint'])
+    uniforms[key]=gl.getUniformLocation(program,key);
+  const low=[Infinity,Infinity,Infinity],high=low.map(x=>-x);
+  for(const p of parts){
+    const v=decoded(p.vertices,Float32Array),f=decoded(p.faces,Uint32Array);
+    delete p.vertices;delete p.faces;
+    const n=new Float32Array(v.length);
+    for(let i=0;i<v.length;i++){
+      const j=i%3;
+      low[j]=Math.min(low[j],v[i]);high[j]=Math.max(high[j],v[i]);
+    }
+    for(let i=0;i<f.length;i+=3){
+      const a=3*f[i],b=3*f[i+1],c=3*f[i+2];
+      const x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2];
+      const u=v[c]-v[a],w=v[c+1]-v[a+1],t=v[c+2]-v[a+2];
+      const nx=y*t-z*w,ny=z*u-x*t,nz=x*w-y*u;
+      for(let j=i;j<i+3;j++){
+        const k=3*f[j];n[k]+=nx;n[k+1]+=ny;n[k+2]+=nz;
+      }
+    }
+    for(let i=0;i<n.length;i+=3){
+      const len=Math.hypot(n[i],n[i+1],n[i+2])||1;
+      n[i]/=len;n[i+1]/=len;n[i+2]/=len;
+    }
+    p.vao=gl.createVertexArray();gl.bindVertexArray(p.vao);
+    [v,n].forEach((data,j)=>{
+      gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,0,0);
+    });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,f,gl.STATIC_DRAW);
+    p.size=f.length;p.rgb=[1,3,5].map(i=>parseInt(p.color.slice(i,i+2),16)/255);
+    p.alpha=1;p.visible=true;
+  }
+  origin=low.map((l,i)=>(l+high[i])/2);
+  radius=Math.hypot(...low.map((l,i)=>origin[i]-l))||1;
+  gl.uniform3fv(uniforms.origin,origin);
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+}
+function render(){
+  frame=0;
+  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+  if(!w||!h)return;
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  }
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
+  const k=Math.min(w*.96,h*.81)*zoom/radius;
+  // RAS. From the front (+Y), patient right (+X) is on screen left.
+  gl.uniform3f(uniforms.axisX,-c*k/w,s*k/w,0);
+  gl.uniform3f(uniforms.axisY,-s*b*k/h,-c*b*k/h,a*k/h);
+  gl.uniform3f(uniforms.axisZ,s*a/(radius*1.1),c*a/(radius*1.1),b/(radius*1.1));
+  gl.uniform2f(uniforms.shift,2*panX/w,-2*panY/h);
+  function draw(p){
+    gl.bindVertexArray(p.vao);gl.uniform4f(uniforms.tint,...p.rgb,p.alpha);
+    gl.drawElements(gl.TRIANGLES,p.size,gl.UNSIGNED_INT,0);
+  }
+  const shown=parts.filter(p=>p.visible&&p.alpha>0);
+  for(const p of shown)if(p.alpha===1)draw(p);
+  // Approximate translucency. Depth pre-pass limits each layer to its nearest surface.
+  gl.enable(gl.BLEND);
+  for(const p of shown.filter(p=>p.alpha<1).sort((a,b)=>b.alpha-a.alpha)){
+    gl.clear(gl.DEPTH_BUFFER_BIT);gl.colorMask(false,false,false,false);
+    for(const q of shown)if(q.alpha===1)draw(q);
+    draw(p);gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);
+    draw(p);gl.depthFunc(gl.LESS);
+  }
+  gl.disable(gl.BLEND);
+}
+function update(){
+  for(const p of parts){
+    p.box.checked=p.visible;p.row.classList.toggle('chosen',p===selected);
+    p.button.setAttribute('aria-pressed',p===selected);
+  }
+  $('count').textContent=parts.filter(p=>p.visible&&p.alpha>0).length+' / '+parts.length;
+  $('active').textContent=selected.label||selected.name;
+  $('meta').textContent=[selected.method,selected.slice?'示例层序号 '+selected.slice:'',
+    selected.edge?'触及扫描边界':'',selected.visible?'':'已隐藏'].filter(Boolean).join(' · ');
+  $('opacity').value=Math.round(selected.alpha*100);
+  $('value').textContent=$('opacity').value+'%';
+  schedule();
+}
+function controls(){
+  selected=parts[0];
+  $('locate').onclick=()=>sheets[parts.indexOf(selected)]?.open();
+  for(const name of new Set(parts.map(p=>p.group))){
+    const group=add($('layers'),'details'),items=parts.filter(p=>p.group===name);
+    group.open=true;add(add(group,'summary',name),'span',items.length);
+    for(const p of items){
+      p.row=add(group,'div');p.row.className='row';
+      p.box=add(p.row,'input');p.box.type='checkbox';p.box.setAttribute('aria-label','显示 '+p.label);
+      p.box.onchange=()=>{p.visible=p.box.checked;if(p.visible&&!p.alpha)p.alpha=1;selected=p;update()};
+      add(p.row,'i').style.backgroundColor=p.color;
+      p.button=add(p.row,'button',p.label||p.name);
+      p.button.onclick=()=>{selected=p;update()};
+      if(p.edge)add(p.row,'em','边界');
+    }
+  }
+  $('opacity').oninput=e=>{selected.alpha=e.target.value/100;selected.visible=true;update()};
+  $('all').onclick=()=>{for(const p of parts){p.visible=true;if(!p.alpha)p.alpha=1}update()};
+  $('solo').onclick=()=>{for(const p of parts)p.visible=p===selected;if(!selected.alpha)selected.alpha=1;update()};
+  $('move').onclick=()=>{$('move').setAttribute('aria-pressed',move=!move)};
+  function view(angle){
+    yaw=angle;pitch=panX=panY=0;zoom=1;schedule();
+  }
+  for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>view(btn.dataset.view*Math.PI/2);
+  $('home').onclick=()=>view(0);
+  function magnify(f){zoom=Math.max(.2,Math.min(16,zoom*f));schedule()}
+  $('out').onclick=()=>magnify(.8);$('in').onclick=()=>magnify(1.25);
+  function rotate(dx,dy){
+    yaw+=dx*.009;pitch=Math.max(-1.56,Math.min(1.56,pitch+dy*.009));schedule();
+  }
+  canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.002))};
+  canvas.oncontextmenu=e=>e.preventDefault();
+  const pointers=new Map();
+  function gesture(){
+    const [a,b=a]=pointers.values();
+    return [(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)];
+  }
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)};
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
+  canvas.onpointermove=e=>{
+    if(!pointers.has(e.pointerId))return;
+    const [x,y,d]=gesture();pointers.set(e.pointerId,e);
+    const [xx,yy,dd]=gesture();
+    if(pointers.size>1||e.shiftKey||e.buttons===2||move){
+      panX+=xx-x;panY+=yy-y;if(d&&dd)magnify(dd/d);schedule();
+    }else rotate(xx-x,yy-y);
+  };
+  canvas.onkeydown=e=>{
+    const keys={ArrowLeft:()=>rotate(-10,0),ArrowRight:()=>rotate(10,0),
+      ArrowUp:()=>rotate(0,-10),ArrowDown:()=>rotate(0,10),Home:()=>view(0),
+      '+':()=>magnify(1.25),'-':()=>magnify(.8)};
+    if(Object.hasOwn(keys,e.key)){e.preventDefault();keys[e.key]()}
+  };
+  new ResizeObserver(schedule).observe(canvas);update();
+}
+try{setup();controls()}catch(e){
+  $('error').hidden=false;$('error').textContent=e.message;
+  $('inspector').hidden=true;$('all').disabled=$('solo').disabled=true;
+}
+</script>
+</html>

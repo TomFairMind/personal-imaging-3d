@@ -1,0 +1,4 @@
+interface:
+  display_name: "个人影像三维重建与器官核对"
+  short_description: "在本地重建 CT 骨骼和内脏，结合 X 光投影及原始切面逐项核对"
+  default_prompt: "使用 $personal-imaging-3d 核对本地影像范围，重建可见结构，生成分层三维视图和器官复核记录。"

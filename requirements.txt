@@ -1,0 +1,9 @@
+# Python 3.11+ • conversion, viewer, GLB and synthetic self-test
+numpy>=2.0,<3
+scipy>=1.13,<2
+nibabel>=5.3,<6
+pydicom>=3.0,<4
+Pillow>=11,<14
+scikit-image>=0.24,<1
+fast-simplification>=0.1.9,<1
+trimesh>=4.5,<6
