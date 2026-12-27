@@ -197,6 +197,7 @@ def exercise_build(work, out, ct, dx, hu, masks):
         raise AssertionError("Update the synthetic demo heading for the current viewer")
     html = html.replace(heading, '<h1 style="color:#ffcc72">全合成演示</h1>')
     html = html.replace("<title>", "<title>全合成演示 · ", 1)
+    html = html.replace("<footer>", "<footer>演示中的结构全部为虚构几何体。")
     page.write_text(html, encoding="utf8")
 
     rows = json.loads((out / "index.json").read_text(encoding="utf8"))
@@ -227,6 +228,20 @@ def exercise_build(work, out, ct, dx, hu, masks):
             np.testing.assert_allclose(exported.bounds, [expected.min(0),expected.max(0)], atol=1e-6)
             if exported.volume <= 0:
                 raise AssertionError("Check GLB winding")
+    browse = argparse.Namespace(ct=ct,mask=args.masks/"liver.nii.gz",window="soft",
+                                range=(7,19),out=out/"slices")
+    anatomy.slices(browse)
+    review = browse.out/"review.html"
+    body = review.read_text(encoding="utf8")
+    review.write_text(body.replace("CT 相邻层核对","全合成演示 · 虚构切面"),encoding="utf8")
+    np.testing.assert_equal(len(list(browse.out.glob("*.png"))),26)
+    if "__PARAMS__" in body or "[7, 19, 73," not in body:
+        raise AssertionError("Missing slice interval")
+    with Image.open(browse.out/"soft-0013.png") as raw, Image.open(browse.out/"overlay-soft-0013.png") as marked:
+        if np.array_equal(raw,marked):
+            raise AssertionError("Missing overlay")
+    browse.range = (1,74)
+    rejects("interval",anatomy.slices,browse)
 
 
 def main():

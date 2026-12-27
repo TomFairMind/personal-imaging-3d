@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:">
+<title>CT 相邻层核对 · 离线</title>
+<style>
+*{box-sizing:border-box}
+body{color:#e5edf3;background:#090f15;font:15px/1.5 system-ui,sans-serif;margin:0;height:100vh;height:100dvh;min-height:400px;display:grid;grid-template-rows:auto 1fr auto}
+header,footer{padding:14px 4%;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+strong{font-size:18px;color:#83e2d0}small{color:#aec1cf}
+#status{font-variant-numeric:tabular-nums}
+figure{display:grid;place-items:center;background:#000;position:relative;margin:0;min-height:0}
+img{position:absolute;width:100%;height:100%;object-fit:contain}
+button{font:inherit;color:inherit;background:#14212b;border:1px solid #354655;padding:8px 12px;border-radius:7px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{color:#ffe36b;border-color:#ffe36b}
+input{min-width:65px;flex:1;accent-color:#83e2d0}
+footer small{width:100%}
+</style>
+<header><strong>CT 相邻层核对</strong><span id="status"></span><small id="batch"></small></header>
+<figure><span id="notice" role="status"></span><img id="image" alt="切面预览" hidden></figure>
+<footer>
+<button id="prev">上一层</button><input id="k" type="range" aria-label="层号"><button id="next">下一层</button>
+<button id="mask" aria-pressed="false" hidden>显示轮廓</button>
+<small>本批预览 · 按 ← → 逐层查看。黄色轮廓仅供定位。请回原片核对，不能凭预览排除异常。</small>
+</footer>
+<script>
+'use strict';
+const [first,last,total,preset,canMark]=__PARAMS__;
+const $=id=>document.getElementById(id);
+const slider=$('k'),mark=$('mask'),image=$('image');
+slider.min=first;slider.max=last;slider.value=first;
+mark.hidden=!canMark;
+$('batch').textContent='本批 '+first+'–'+last+' · '+({soft:'软组织窗',lung:'肺窗',bone:'骨窗'})[preset];
+let show=false;
+function go(value){
+  const k=Math.min(last,Math.max(first,value));
+  slider.value=k;
+  $('prev').disabled=k===first;$('next').disabled=k===last;
+  $('status').textContent='k = '+k+' / '+total;
+  image.hidden=true;
+  $('notice').textContent='正在读取本层…';
+  image.src=(show?'overlay-':'')+preset+'-'+String(k).padStart(4,'0')+'.png';
+}
+image.onload=()=>{$('notice').textContent='';image.hidden=false};
+image.onerror=()=>{image.hidden=true;$('notice').textContent='未读取到本层，请核对同目录 PNG。'};
+slider.oninput=()=>go(+slider.value);
+$('prev').onclick=()=>go(+slider.value-1);
+$('next').onclick=()=>go(+slider.value+1);
+mark.onclick=()=>{
+  show=!show;mark.setAttribute('aria-pressed',show);
+  mark.textContent=show?'隐藏轮廓':'显示轮廓';go(+slider.value);
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();go(+slider.value+(e.key==='ArrowRight'?1:-1));
+  }
+});
+go(first);
+</script></html>

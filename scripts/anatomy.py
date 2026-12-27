@@ -73,6 +73,24 @@ def read_ct(p):
     return ct, im.affine
 
 
+def read_mask(file,ct,affine):
+    im=grid(file)
+    if im.shape!=ct.shape or not np.allclose(im.affine,affine,rtol=0,atol=1e-3):
+        raise ValueError("Mask grid mismatch. Do not silently resample.")
+    m=np.asanyarray(im.dataobj)
+    if not np.all((m==0)|(m==1)):
+        raise ValueError("Expected a binary mask per structure.")
+    return m.astype(bool)
+
+
+def check_origin(origin,ct_path):
+    info = json.loads(origin.read_text())
+    with ct_path.open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest()!=info["ct_sha256"]:
+            raise ValueError("Masks belong to a different input volume.")
+    return sorted(n+".nii.gz" for n in info["emitted"])
+
+
 def describe(name):
     base = re.sub(r"_(left|right)(?=_|$)", "", name)
     base = re.sub(r"_(?:[CTLS]?\d+)$", "", base)
@@ -216,25 +234,14 @@ def build(args):
     origin = args.masks / "preview.json" if args.masks else None
     local_model = origin and origin.is_file()
     if local_model:
-        info = json.loads(origin.read_text())
-        with args.ct.open("rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest()!=info["ct_sha256"]:
-                raise ValueError("Masks belong to a different input volume.")
-        if sorted(f.name for f in files)!=sorted(n+".nii.gz" for n in info["emitted"]):
+        if sorted(f.name for f in files)!=check_origin(origin,args.ct):
             raise ValueError("Unexpected files in the preview mask set.")
     for file in files+([None] if args.dense is not None else []):
         if file:
             name=file.name.removesuffix('.gz').removesuffix('.nii')
             if not re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,79}',name) or name in ('dense_voxels','visual_hull') or any(row['name']==name for row in rows):
                 raise ValueError("Use unique anatomical class names only.")
-            im=grid(file)
-            if im.shape!=ct.shape or not np.allclose(im.affine,affine,rtol=0,atol=1e-3):
-                raise ValueError("Mask grid mismatch. Do not silently resample.")
-            m=np.asanyarray(im.dataobj)
-            if not np.all((m==0)|(m==1)):
-                raise ValueError("Expected a binary mask per structure.")
-            mask=m.astype(bool)
-            del im,m
+            mask=read_mask(file,ct,affine)
             method="CT 粗分割 · 3 mm 实验模型 · 待核对" if local_model else "CT 外部分割 · 待核对"
         else:
             name="dense_voxels"
@@ -282,6 +289,29 @@ def hull(args):
     emit(out,[part],projection(args.xray),sheet_list,[dict(name="visual_hull",units="arbitrary",simulated=True)])
 
 
+def slices(args):
+    ct, affine = read_ct(args.ct)
+    start, end = args.range
+    if not 1 <= start <= end <= ct.shape[2] or end-start >= 100:
+        raise ValueError("Use a valid 1-based interval of at most 100 slices.")
+    mask = None
+    if args.mask:
+        origin = args.mask.parent/"preview.json"
+        if origin.is_file() and args.mask.name not in check_origin(origin,args.ct):
+            raise ValueError("Unknown preview mask")
+        mask = read_mask(args.mask,ct,affine)
+    dest = folder(args.out)
+    for k in range(start, end+1):
+        name = f"{args.window}-{k:04d}.png"
+        sheet(ct,affine,k-1,args.window).save(dest/name)
+        if mask is not None:
+            sheet(ct,affine,k-1,args.window,mask).save(dest/("overlay-"+name))
+    # Only integer indices and enum strings enter this static page.
+    page = Path(__file__).with_name("slices.html").read_text(encoding="utf8")
+    page = page.replace("__PARAMS__", json.dumps([start,end,ct.shape[2],args.window,mask is not None]))
+    (dest/"review.html").write_text(page,encoding="utf8")
+
+
 def cli():
     p=argparse.ArgumentParser(description=__doc__)
     subs=p.add_subparsers(dest="cmd",required=True)
@@ -303,6 +333,7 @@ def cli():
             q.add_argument("--side",required=True,type=Path)
             q.add_argument("--rectified",action="store_true")
         if name=="slices":
+            q.add_argument("--mask",type=Path,help="Optional matching binary structure mask")
             q.add_argument("--window",choices=WINDOWS,required=True)
             q.add_argument("--range",type=int,nargs=2,metavar=("FIRST","LAST"),required=True)
     a=p.parse_args()
@@ -315,13 +346,7 @@ def cli():
     elif a.cmd=="hull":
         hull(a)
     else:
-        ct,affine=read_ct(a.ct)
-        start,end=a.range
-        if not 1<=start<=end<=ct.shape[2] or end-start>=100:
-            p.error("Use a valid 1-based interval of at most 100 slices.")
-        dest=folder(a.out)
-        for k in range(start,end+1):
-            sheet(ct,affine,k-1,a.window).save(dest/f"{a.window}-{k:04d}.png")
+        slices(a)
     print("Local export complete. Keep all derived files private.")
 
 

@@ -63,7 +63,7 @@ python -B scripts/anatomy.py build --ct "$CASE/volume/ct.nii.gz" --masks "$CASE/
 
 - 如需把投影放在同一网页，逐张确认归属和烧录文字风险后给 `build` 加 `--xray "$CASE/front.dcm"`，最多重复 8 次。仅支持单帧 DX/CR 的简化灰度预览。按存储方向显示，未应用完整显示协议，未做配准，核对侧标和投照方向必须回原件。单幅投影缺少深度。只有 PNG、普通正侧位片或未知几何时保留二维参考，不能还原内部结构。
 - 仅当已独立校正为同姿势、等距正交投影、同一尺度、同一行对应同一高度的白色实心二值剪影时，才可用 `hull` 单独模拟外包络。两图顶部均为头侧，从屏幕左至右正面为本人右至左，侧面为后至前。`--rectified` 仅表示操作者已核实，脚本不做校正。输出无物理尺度，不能测量或混入真实 CT。投影中重叠、遮挡或内部空洞不能靠轮廓恢复。
-- `slices` 用于逐批查看相邻原网格层，每批最多 100 张，范围两端都包含。可选 `soft`、`lung` 或 `bone`。斜切面不猜方位，回原始 DICOM 核对。在合格阅片软件核实细节，网页仅做预览。示例层取掩膜面积最大处，可能完全错过关注位置。
+- `slices` 用于逐批查看相邻原网格层，每批最多 100 张，范围两端都包含。可选 `soft`、`lung` 或 `bone`。需要轮廓时可加 `--mask "$CASE/masks/liver.nii.gz"` 指定已核对来源的同网格掩膜。打开该批的 `review.html`，用方向键或滑条逐层核对。不要移走旁边的 PNG。斜切面不猜方位，回原始 DICOM 核对。在合格阅片软件核实细节，网页仅做预览。三维页的示例层取掩膜面积最大处，可能完全错过关注位置。
 
 ```sh
 python -B scripts/anatomy.py hull --front "$CASE/front.png" --side "$CASE/side.png" --rectified --out "$CASE/simulation"
