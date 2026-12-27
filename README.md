@@ -2,7 +2,7 @@
 
 **[Agent Skill](SKILL.md) · [Held-out view demo](examples/holdout.html) · [Knee demo](examples/knee.html) · [Dental demo](examples/teeth.html) · [MIT](LICENSE)**
 
-Explore DICOM or NIfTI CT volumes, segmentation masks and corresponding slices locally. Compare knee and dental X-ray projections using synthetic examples. All three demos run offline after download. In the held-out view demo, rotate two voxel models together or switch between front, side and top. Only front and side determine the reconstruction. The independent top view reveals a missing corner. For visualization and record keeping only. No diagnosis or surgical measurements.
+Explore DICOM or NIfTI CT volumes, segmentation masks and corresponding slices locally. Compare knee and dental X-ray projections using synthetic examples. All three demos run offline after download. In the held-out view demo, rotate two voxel models together or switch between front, side and top. Front and side determine one reconstruction for four synthetic objects. The independent top view reveals a missing corner but misses an internal cavity. Use the layer slider to inspect the difference. For visualization and record keeping only. No diagnosis or surgical measurements.
 
 To install, copy the complete `personal-imaging-3d` folder (rename it from `personal-imaging-3d-main` if you downloaded the ZIP) into your agent's skills directory. For feedback, [open an issue using only the synthetic examples](https://github.com/TomFairMind/personal-imaging-3d/issues/new). Never attach personal images, reports, identifiers or private logs.
 
@@ -18,7 +18,7 @@ To install, copy the complete `personal-imaging-3d` folder (rename it from `pers
 
 | 演示文件 | 可以试什么 |
 |---|---|
-| [examples/holdout.html](examples/holdout.html) | 在正面、侧面、俯视和自由旋转间切换。看橙色 6 格如何暴露重建多出的角，再选完整方块作对照 |
+| [examples/holdout.html](examples/holdout.html) | 选「封闭空腔」→「俯视」→「逐层剖面」，看三幅投影都重合时，内部为什么仍多填了 24 个体素 |
 | [examples/knee.html](examples/knee.html) | 拖动「参考 → 拟合」，切换四种投影，比较八组同片比例与拟合前后的轮廓 |
 | [examples/teeth.html](examples/teeth.html) | 切到侧面调节假设厚度，再回原片方向，观察同一轮廓怎样对应不同的三维形状 |
 
@@ -48,7 +48,7 @@ DEMO="$(mktemp -d)"
 python -B scripts/selftest.py --out "$DEMO/example"
 python -B scripts/projection_fit.py demo --out "$DEMO/fit"
 python -B scripts/test_projection_fit.py
-python -B scripts/holdout.py
+python -B scripts/holdout.py --truth
 echo "$DEMO/example/view.html"
 ```
 

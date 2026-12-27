@@ -5,7 +5,7 @@ description: Visualize local CT scans and segmentation masks in 3D from DICOM or
 
 # Local CT & X-ray 3D Viewer · 本地影像三维可视化
 
-要检验「两个方向重合，第三个方向会怎样」，直接打开[合成方块对照](examples/holdout.html)，或用 `python -B scripts/holdout.py` 复算。此模式不需要个人资料。
+要检验投影吻合与三维形状的区别，打开[合成方块对照](examples/holdout.html)，选「封闭空腔」→「俯视」→「逐层剖面」。用 `python -B scripts/holdout.py --truth` 复算四个模拟原物。分开报告投影像素差与模拟原物的体素差。只有剪影时不能推算内部体素误差。演示无需个人资料。
 
 只做膝片或牙片建模时直接进入[投影拟合方法](references/projection-fit.md)，跳过 CT 和分割步骤。离线演示见 [膝部](examples/knee.html) 与 [牙片](examples/teeth.html)。严格区分 CT 分割、投影约束和纯假设。个体输入及衍生结果只保存在授权的本机私有目录。
 

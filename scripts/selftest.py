@@ -198,6 +198,8 @@ def exercise_holdout(work):
         anatomy.hull(args)
         report = json.loads((args.out/"holdout.json").read_text(encoding="utf8"))
         np.testing.assert_equal(report["scores"],scores[name])
+        if set(report) != {"fitted_views","held_out","geometry","scores"}:
+            raise AssertionError("Synthetic reference volumes must not enter silhouette reports")
     # Changing the held-out mask must never change the exported geometry.
     if (work/"box/view.html").read_bytes() != (work/"cut/view.html").read_bytes():
         raise AssertionError("The held-out mask altered the reconstruction")

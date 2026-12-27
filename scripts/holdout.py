@@ -43,27 +43,46 @@ def compare(predicted, observed):
 
 
 def example():
-    """Fixed synthetic pair. Generate the held-out top projections only after fitting."""
+    """Four synthetic specimens. Generate the held-out top projections only after fitting."""
     box = np.zeros((9, 8, 7), dtype=bool)
     box[1:7, 2:7, 1:5] = True
     cut = box.copy()
     cut[5:7, 4:7, 1:5] = False
+    step = box.copy()
+    step[5:7, 4:7, 3:5] = False
+    hollow = box.copy()
+    hollow[2:6, 3:6, 2:4] = False
     front, side = project(cut, "front"), project(cut, "side")
     fitted = fit_hull(front, side)
-    # Same inputs imply the same frozen prediction for both specimens.
-    for view, mask in (("front", front), ("side", side)):
-        np.testing.assert_array_equal(project(box, view), mask)
-    specimens = {"cut": cut, "box": box}
+    specimens = {"cut": cut, "step": step, "hollow": hollow, "box": box}
+    # All four samples must share the two inputs and the one frozen prediction.
+    for ref in specimens.values():
+        for view, mask in (("front", front), ("side", side)):
+            np.testing.assert_array_equal(project(ref, view), mask)
     scores = {k: {v: compare(project(fitted, v), project(ref, v))
                   for v in ("front", "side", "top")} for k, ref in specimens.items()}
-    return dict(shape=list(box.shape), fitted=np.argwhere(fitted).tolist(),
+    # Only a synthetic specimen provides the full reference volume. Keep these
+    # per-layer counts out of compare() and the two-mask CLI's holdout.json.
+    truth = {}
+    for name, ref in specimens.items():
+        layers = np.count_nonzero(fitted != ref, axis=(0, 1))
+        truth[name] = dict(layers=layers.tolist(), excess=int((fitted & ~ref).sum()),
+                           missing=int((ref & ~fitted).sum()))
+    return dict(shape=list(box.shape), fitted=np.argwhere(fitted).tolist(), truth=truth,
                 specimens={k: np.argwhere(ref).tolist() for k, ref in specimens.items()},
                 scores=scores)
 
 
-def verify_example():
+def verify_example(*, include_truth=False):
     demo = example()
+    expected_layers = {"cut": [6,6,6,6], "step": [0,0,6,6],
+                       "hollow": [0,12,12,0], "box": [0,0,0,0]}
+    if set(demo["scores"]) != set(expected_layers) or len(demo["fitted"]) != 120:
+        raise AssertionError("Unexpected fixture or envelope")
     for name, results in demo["scores"].items():
+        layers = expected_layers[name]
+        if demo["truth"][name] != dict(layers=[0,*layers,0,0], excess=sum(layers), missing=0):
+            raise AssertionError(("synthetic volume difference", name))
         for view, pixels in (("front", 63), ("side", 56), ("top", 72)):
             n = 6 if (name, view) == ("cut", "top") else 0
             expected = dict(pixels=pixels, different=n, excess=n, missing=0)
@@ -75,8 +94,14 @@ def verify_example():
         '<script id="sample" type="application/json">', 1)[1].split("</script>", 1)[0]
     if json.loads(embedded) != demo:
         raise AssertionError("The bundled demo differs from the synthetic fixture")
+    if include_truth:
+        return dict(projections=demo["scores"], synthetic_truth=demo["truth"])
     return demo["scores"]
 
 
 if __name__ == "__main__":
-    print(json.dumps(verify_example(), indent=2))
+    import argparse
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--truth", action="store_true",
+                     help="Include differences from the four known synthetic volumes only")
+    print(json.dumps(verify_example(include_truth=cli.parse_args().truth), indent=2))
