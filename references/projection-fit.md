@@ -51,7 +51,9 @@ python -B scripts/anatomy.py hull --rectified --front "$CASE/front.png" --side "
   --holdout-top "$CASE/top.png" --out "$CASE/checked-hull"
 ```
 
-先按独立标定确认方向和物体对应关系。脚本只检查格式与网格尺寸，无法识别内容是否独立、左右是否镜像。它先固定体素外包络，再读俯视图，逐像素比较二值剪影。输出的 `holdout.json` 内，`excess` 为重建多出的像素，`missing` 为缺少的像素，合计为 `different`，`pixels` 为整幅像素数。评分针对体素外包络，预览网格的抽稀不影响它。省略第三张剪影时不输出独立评分。
+先按独立标定确认方向和物体对应关系。脚本会拒绝把正面或侧面文件再次用作俯视图，包括指向同一文件的链接。对称物体的不同视角可能具有相同剪影，程序不会仅凭像素相同就拒绝。另存副本、左右镜像或从拟合结果生成的俯视图仍需人工识别。无法核实来源时省略 `--holdout-top`，仅生成双投影模拟。
+
+脚本先固定体素外包络，再读俯视图，逐像素比较二值剪影。输出的 `holdout.json` 内，`excess` 为重建多出的像素，`missing` 为缺少的像素，合计为 `different`，`pixels` 为整幅像素数。评分针对体素外包络，预览网格的抽稀不影响它。省略第三张剪影时不输出独立评分。
 
 如果已看过留出结果并据此调整形状或选择模型，就将这个视角归为参与拟合。三个方向剪影全部重合也无法排除内部空洞。该检验不自动适用于膝部比例、牙齿厚度或 CT 分割，不能据此宣称临床精度。
 
@@ -97,3 +99,5 @@ python -B scripts/projection_fit.py teeth --image "$CASE/view.png" --spec "$CASE
 
 **隐私提醒**　真实牙片模式的 `view.html` 内嵌原片像素。网页、输入文件、模型、截图和数值记录均应保密。不要把几张局部片强行拼接成全口模型。片内序号只表示所选区域，不能作为牙位编号。看不到的根尖不补画，无法确定的根管、背面、真实厚度和咬合关系保留未知。[二维口内片的投影局限](https://link.springer.com/article/10.1186/s41121-020-00020-4)也适用于此处的推测。
 
+
+独立性检查借鉴 [scikit-learn GroupKFold](https://github.com/scikit-learn/scikit-learn/blob/main/sklearn/model_selection/_split.py)（BSD-3-Clause）按来源分组的思路。这里仅能识别指向同一文件的路径，另存或重编码的副本仍须核对采集来源。

@@ -188,6 +188,21 @@ def exercise_holdout(work):
         Image.fromarray(mask.astype("uint8")*255).save(path)
         return path
 
+    # A cube has identical projections. Reusing an input file would score 0/49.
+    square = np.zeros((7,7), bool)
+    square[1:6,1:6] = True
+    cube = argparse.Namespace(front=save("cube-front",square),side=save("cube-side",square),
+                              rectified=True,faces=6000,xray=[],out=work/"cube")
+    for view in ("front","side"):
+        cube.holdout_top = getattr(cube,view)
+        rejects(f"reuses --{view}",anatomy.hull,cube)
+        if cube.out.exists():
+            raise AssertionError("A reused view must not produce output")
+    cube.holdout_top = save("cube-top",square)
+    anatomy.hull(cube)
+    result = json.loads((cube.out/"holdout.json").read_text(encoding="utf8"))
+    np.testing.assert_equal(result["scores"]["top"],dict(pixels=49,different=0,excess=0,missing=0))
+
     args = argparse.Namespace(front=save("f",front),side=save("s",side),rectified=True,
                               faces=6000,xray=[],out=work/"invalid")
     args.holdout_top = save("wrong",top.T)

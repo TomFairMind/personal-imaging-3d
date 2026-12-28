@@ -283,6 +283,9 @@ def hull(args):
     check=None
     if getattr(args,"holdout_top",None) is not None:
         # Load only after fitting. Score the voxel envelope, before mesh simplification.
+        for view in ("front","side"):
+            if Path(args.holdout_top).samefile(getattr(args,view)):
+                raise ValueError(f"--holdout-top reuses --{view}. Supply a separate top view or omit --holdout-top.")
         top=binary_mask(args.holdout_top)
         check={v:compare(project(vol,v),m) for v,m in zip(("front","side","top"),(*masks,top))}
     part,_=mesh(vol,np.eye(4),"visual_hull","模拟 · 双投影外包络 · 无物理尺度",args.faces)
