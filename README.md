@@ -1,5 +1,7 @@
 # Local CT & X-ray 3D Viewer · 本地 CT 三维重建与 X 光投影对照
 
+**English** · [简体中文](README.md#中文使用说明) · [Español](docs/intro/es.md) · [日本語](docs/intro/ja.md) · [Français](docs/intro/fr.md)
+
 **[Agent Skill](SKILL.md) · [Held-out view demo](examples/holdout.html) · [Knee demo](examples/knee.html) · [Dental demo](examples/teeth.html) · [MIT](LICENSE)**
 
 Explore DICOM or NIfTI CT volumes, segmentation masks and corresponding slices locally. Compare knee and dental X-ray projections using synthetic examples. All three demos run offline after download. In the held-out view demo, rotate two voxel models together or switch between front, side and top. Front and side determine one reconstruction for four synthetic objects. The independent top view reveals a missing corner but misses an internal cavity. Use the layer slider to inspect the difference. For visualization and record keeping only. No diagnosis or surgical measurements.
@@ -8,7 +10,7 @@ To install, copy the complete `personal-imaging-3d` folder (rename it from `pers
 
 ## 中文使用说明
 
-一个在本机使用的中文 Agent Skill。用 CT 生成可旋转、平移、缩放的分层三维模型。选中一个结构就能回看对应的示例切片，开关分割轮廓，核对来源。无需网页服务器。
+仅供本地可视化和资料整理，不用于诊断或手术测量。请勿上传患者资料。用 CT 生成可旋转、平移、缩放的分层三维模型。选中一个结构就能回看对应的示例切片，开关分割轮廓，核对来源。无需网页服务器。
 
 [使用说明](SKILL.md) · [逐器官复核](references/organ-review.md) · [个人健康时间线](references/health-timeline.md) · [合成测试代码](scripts/selftest.py)
 
